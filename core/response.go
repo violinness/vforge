@@ -2,8 +2,51 @@ package core
 
 // Response 通用返回
 type Response[T any] struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-	Data    any    `json:"data"`
-	Success bool   `json:"success"`
+	Code        int    `json:"code"`
+	Message     string `json:"message"`
+	Data        T      `json:"data"`
+	Success     bool   `json:"success"`
+	InternalMsg string `json:"internalMsg,omitempty"`
+}
+
+// Success 成功返回
+func Success[T any](data T) Response[T] {
+	return Response[T]{
+		Code:    0,
+		Message: "",
+		Data:    data,
+		Success: true,
+	}
+}
+
+// SuccessWithMessage 成功返回
+func SuccessWithMessage[T any](message string, data T) Response[T] {
+	return Response[T]{
+		Code:    0,
+		Message: message,
+		Data:    data,
+		Success: true,
+	}
+}
+
+// SetResult 设置返回数据
+func SetResult[T any](response Response[any], data T) Response[T] {
+	return Response[T]{
+		Code:        response.Code,
+		Message:     response.Message,
+		Data:        data,
+		Success:     response.Success,
+		InternalMsg: response.InternalMsg,
+	}
+}
+
+// Error 失败返回
+func Error[T any](message string, code int, data T, internalMsg string) Response[T] {
+	return Response[T]{
+		Code:        code,
+		Message:     message,
+		Data:        data,
+		Success:     false,
+		InternalMsg: internalMsg,
+	}
 }
