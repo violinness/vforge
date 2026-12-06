@@ -22,3 +22,33 @@ func CreateMap[D any, S any]() *Mapping[D, S] {
 		customFields:    make(map[string]fieldMapper),
 	}
 }
+
+// clone 创建 Mapping 配置副本。
+// 用于初始化 Registry 时隔离原始配置。
+func (m *Mapping[D, S]) clone() *Mapping[D, S] {
+	if m == nil {
+		return nil
+	}
+
+	cloned := &Mapping[D, S]{
+		sourceType:      m.sourceType,
+		destinationType: m.destinationType,
+		ignored:         make(map[string]bool, len(m.ignored)),
+		sourceFields:    make(map[string]string, len(m.sourceFields)),
+		customFields:    make(map[string]fieldMapper, len(m.customFields)),
+	}
+
+	for key, value := range m.ignored {
+		cloned.ignored[key] = value
+	}
+
+	for key, value := range m.sourceFields {
+		cloned.sourceFields[key] = value
+	}
+
+	for key, value := range m.customFields {
+		cloned.customFields[key] = value
+	}
+
+	return cloned
+}

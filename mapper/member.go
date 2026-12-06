@@ -53,18 +53,16 @@ func (m *Mapping[D, S]) ForMember(
 			}
 
 			if value == nil {
-				if field.Kind() != reflect.Ptr &&
-					field.Kind() != reflect.Interface &&
-					field.Kind() != reflect.Map &&
-					field.Kind() != reflect.Slice {
+				switch field.Kind() {
+				case reflect.Ptr, reflect.Interface, reflect.Map, reflect.Slice:
+					field.SetZero()
+					return nil
+				default:
 					return fmt.Errorf(
 						"mapper: cannot assign nil to field %s",
 						destinationField,
 					)
 				}
-
-				field.SetZero()
-				return nil
 			}
 
 			valueReflect := reflect.ValueOf(value)
