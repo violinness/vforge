@@ -29,6 +29,9 @@ go.work.sum
 # env file
 .env
 
+# WorkBuddy 工作记忆目录
+.workbuddy/
+
 # Editor/IDE
 # .idea/
 # .vscode/
