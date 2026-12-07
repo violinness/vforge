@@ -68,7 +68,7 @@ func TestMapper(t *testing.T) {
 	}
 
 	// 3. 执行映射
-	result, err := Map[UserDestination, UserSource](source)
+	result, err := Map[UserDestination](source)
 	if err != nil {
 		t.Fatalf("映射失败: %v", err)
 	}

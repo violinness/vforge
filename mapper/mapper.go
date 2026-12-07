@@ -7,6 +7,8 @@ import (
 
 // Map 根据已经初始化的映射配置执行对象转换。
 // 泛型顺序：目标类型、源类型。
+// 源类型由实参推断，调用时只需要写出目标类型：Map[UserDTO](user)。
+// 传无类型 nil 时无法推断源类型，需要写全：Map[UserDTO, *User](nil)。
 // 源或目标为指针时自动解引用/分配；nil 源返回零值目标，不视为错误。
 func Map[D any, S any](source S) (D, error) {
 	var result D
