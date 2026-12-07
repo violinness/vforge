@@ -10,6 +10,9 @@ type Mapping[D any, S any] struct {
 	sourceFields map[string]string
 	customFields map[string]fieldMapper
 
+	// nameConverter 命名约定转换函数，nil 表示只按同名字段映射。
+	nameConverter func(string) string
+
 	// plan 初始化期构建的字段计划，执行期直接遍历。
 	plan []fieldPlan
 }
@@ -40,6 +43,7 @@ func (m *Mapping[D, S]) clone() *Mapping[D, S] {
 		ignored:         make(map[string]bool, len(m.ignored)),
 		sourceFields:    make(map[string]string, len(m.sourceFields)),
 		customFields:    make(map[string]fieldMapper, len(m.customFields)),
+		nameConverter:   m.nameConverter,
 	}
 
 	for key, value := range m.ignored {

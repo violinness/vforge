@@ -40,7 +40,6 @@ type fieldPlan struct {
 // buildPlan 按配置构建字段计划。
 // 调用前必须已通过 validateMapping 校验。
 func buildPlan[D any, S any](m *Mapping[D, S]) []fieldPlan {
-	sourceType := m.sourceType
 	destinationType := m.destinationType
 
 	plan := make([]fieldPlan, 0, destinationType.NumField())
@@ -79,7 +78,7 @@ func buildPlan[D any, S any](m *Mapping[D, S]) []fieldPlan {
 			sourceName = mapped
 		}
 
-		sourceField, ok := sourceType.FieldByName(sourceName)
+		sourceField, ok := m.resolveSourceField(name)
 		if !ok {
 			// 源字段不存在，留零值。
 			continue

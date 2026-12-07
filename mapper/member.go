@@ -122,3 +122,19 @@ func (m *Mapping[D, S]) MapFrom(
 	m.sourceFields[destinationField] = sourceField
 	return m
 }
+
+// WithNaming 启用内置命名约定。
+// 约定只在同名字段匹配失败后生效，MapFrom 显式配置优先级最高。
+func (m *Mapping[D, S]) WithNaming(convention NamingConvention) *Mapping[D, S] {
+	m.nameConverter = convention.converter()
+	return m
+}
+
+// WithNameConverter 启用自定义命名转换。
+// convert 接收源字段名，返回目标字段名。
+func (m *Mapping[D, S]) WithNameConverter(
+	convert func(sourceFieldName string) string,
+) *Mapping[D, S] {
+	m.nameConverter = convert
+	return m
+}

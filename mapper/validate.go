@@ -98,9 +98,9 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 			continue
 		}
 
-		sourceField, ok := sourceType.FieldByName(fieldName)
+		sourceField, ok := m.resolveSourceField(fieldName)
 		if !ok {
-			// 默认映射允许源结构体不存在同名字段。
+			// 默认映射允许源结构体不存在对应字段。
 			continue
 		}
 

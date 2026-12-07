@@ -786,3 +786,180 @@ func TestReportNotInitialized(t *testing.T) {
 		t.Fatalf("未初始化时应返回 nil: %+v", infos)
 	}
 }
+
+// SnakeSource 带下划线的导出字段名。
+type SnakeSource struct {
+	ID        int
+	User_Name string
+	Dept_Name string
+}
+
+// PascalDestination PascalCase 目标字段名。
+type PascalDestination struct {
+	ID       int
+	UserName string
+	DeptName string
+}
+
+// PascalSource PascalCase 源字段名。
+type PascalSource struct {
+	ID       int
+	UserName string
+}
+
+// SnakeDestination 带下划线的导出目标字段名。
+type SnakeDestination struct {
+	ID        int
+	User_Name string
+}
+
+// PrefixSource 带前缀的源字段名。
+type PrefixSource struct {
+	F_ID       int
+	F_UserName string
+}
+
+// PrefixDestination 去前缀后的目标字段名。
+type PrefixDestination struct {
+	ID       int
+	UserName string
+}
+
+func TestNamingSnakeToPascal(t *testing.T) {
+	resetRegistry()
+
+	m, err := New(CreateMap[PascalDestination, SnakeSource]().
+		WithNaming(NamingSnakeToPascal))
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	result, err := MapWith[PascalDestination](m, SnakeSource{
+		ID:        1,
+		User_Name: "Tom",
+		Dept_Name: "研发",
+	})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.ID != 1 || result.UserName != "Tom" || result.DeptName != "研发" {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+}
+
+func TestNamingPascalToSnake(t *testing.T) {
+	resetRegistry()
+
+	m, err := New(CreateMap[SnakeDestination, PascalSource]().
+		WithNaming(NamingPascalToSnake))
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	result, err := MapWith[SnakeDestination](m, PascalSource{ID: 1, UserName: "Tom"})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.ID != 1 || result.User_Name != "Tom" {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+}
+
+func TestCustomNameConverter(t *testing.T) {
+	resetRegistry()
+
+	// 去掉 F_ 前缀。
+	m, err := New(CreateMap[PrefixDestination, PrefixSource]().
+		WithNameConverter(func(sourceFieldName string) string {
+			return strings.TrimPrefix(sourceFieldName, "F_")
+		}))
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	result, err := MapWith[PrefixDestination](m, PrefixSource{F_ID: 1, F_UserName: "Tom"})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.ID != 1 || result.UserName != "Tom" {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+}
+
+func TestNamingPrecedence(t *testing.T) {
+	resetRegistry()
+
+	// MapFrom 优先于命名约定；同名字段优先于约定。
+	m, err := New(CreateMap[PascalDestination, SnakeSource]().
+		WithNaming(NamingSnakeToPascal).
+		MapFrom("DeptName", "User_Name"))
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	result, err := MapWith[PascalDestination](m, SnakeSource{
+		ID:        1,
+		User_Name: "Tom",
+		Dept_Name: "研发",
+	})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	// DeptName 来自显式指定的 User_Name，而不是约定匹配到的 Dept_Name。
+	if result.DeptName != "Tom" {
+		t.Fatalf("MapFrom 应优先于命名约定: %+v", result)
+	}
+}
+
+func TestNamingTypeMismatchAtInitialize(t *testing.T) {
+	resetRegistry()
+
+	// 约定匹配到的字段类型不兼容，应在初始化期报错。
+	type mismatchSource struct {
+		F_ID string
+	}
+	type mismatchDestination struct {
+		ID int
+	}
+
+	_, err := New(CreateMap[mismatchDestination, mismatchSource]().
+		WithNameConverter(func(sourceFieldName string) string {
+			return strings.TrimPrefix(sourceFieldName, "F_")
+		}))
+	if err == nil {
+		t.Fatal("类型不兼容应在初始化期报错")
+	}
+
+	t.Logf("初始化期报错: %v", err)
+}
+
+func TestNamingConverterFunctions(t *testing.T) {
+	cases := map[string]string{
+		"UserName":   "User_Name",
+		"UserID":     "User_ID",
+		"HTTPServer": "HTTP_Server",
+		"ID":         "ID",
+	}
+
+	for input, want := range cases {
+		if got := PascalToSnake(input); got != want {
+			t.Fatalf("PascalToSnake(%s) = %s, want %s", input, got, want)
+		}
+	}
+
+	snakeCases := map[string]string{
+		"User_Name": "UserName",
+		"User_ID":   "UserID",
+		"ID":        "ID",
+	}
+
+	for input, want := range snakeCases {
+		if got := SnakeToPascal(input); got != want {
+			t.Fatalf("SnakeToPascal(%s) = %s, want %s", input, got, want)
+		}
+	}
+}
