@@ -10,24 +10,30 @@ import (
 func Map[D any, S any](source S) (D, error) {
 	var result D
 
+	sourceType := reflect.TypeOf((*S)(nil)).Elem()
+	destinationType := reflect.TypeOf((*D)(nil)).Elem()
+
 	// 获取源对象的反射值。
 	sourceValue := reflect.ValueOf(source)
 
 	if !sourceValue.IsValid() || sourceValue.Kind() != reflect.Struct {
-		return result, fmt.Errorf("mapper: source must be a struct")
+		return result, fmt.Errorf("mapper: source %s must be a struct", sourceType)
 	}
 
 	// 获取目标对象的反射值。
 	destinationValue := reflect.ValueOf(&result).Elem()
 
 	if destinationValue.Kind() != reflect.Struct {
-		return result, fmt.Errorf("mapper: destination must be a struct")
+		return result, fmt.Errorf(
+			"mapper: destination %s must be a struct",
+			destinationType,
+		)
 	}
 
 	// 构建映射查找键。
 	key := mapKey{
-		source:      reflect.TypeOf((*S)(nil)).Elem(),
-		destination: reflect.TypeOf((*D)(nil)).Elem(),
+		source:      sourceType,
+		destination: destinationType,
 	}
 
 	// 从全局 Registry 获取映射配置。
@@ -44,7 +50,9 @@ func Map[D any, S any](source S) (D, error) {
 
 	if !exists {
 		return result, fmt.Errorf(
-			"mapper: mapping configuration not found",
+			"mapper: mapping configuration not found from %s to %s",
+			sourceType,
+			destinationType,
 		)
 	}
 
@@ -52,11 +60,11 @@ func Map[D any, S any](source S) (D, error) {
 	config, ok := entry.(*Mapping[D, S])
 	if !ok {
 		return result, fmt.Errorf(
-			"mapper: invalid mapping configuration",
+			"mapper: invalid mapping configuration from %s to %s",
+			sourceType,
+			destinationType,
 		)
 	}
-
-	destinationType := destinationValue.Type()
 
 	// 遍历目标结构体字段。
 	for i := 0; i < destinationValue.NumField(); i++ {
