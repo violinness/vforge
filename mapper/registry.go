@@ -3,7 +3,7 @@ package mapper
 import (
 	"fmt"
 	"reflect"
-	"sync"
+	"sync/atomic"
 )
 
 type mapKey struct {
@@ -16,16 +16,36 @@ type mappingConfig interface {
 	prepare() (mapKey, mappingConfig, error)
 }
 
-var registry = struct {
-	sync.RWMutex
-
-	mappings    map[mapKey]mappingConfig
-	initialized bool
-}{
-	mappings: make(map[mapKey]mappingConfig),
+// registrySnapshot 是不可变的配置快照。
+// Initialize 只能成功提交一次，之后读路径不再需要加锁。
+type registrySnapshot struct {
+	mappings map[mapKey]mappingConfig
 }
 
-// prepare 验证 Mapping 并创建独立副本。
+// registry 保存已提交的配置快照；nil 表示尚未初始化。
+var registry atomic.Pointer[registrySnapshot]
+
+// lookup 按去指针后的底层类型查找映射配置。
+func lookup(source reflect.Type, destination reflect.Type) (mappingExecutor, bool) {
+	snapshot := registry.Load()
+	if snapshot == nil {
+		return nil, false
+	}
+
+	entry, ok := snapshot.mappings[mapKey{
+		source:      baseType(source),
+		destination: baseType(destination),
+	}]
+	if !ok {
+		return nil, false
+	}
+
+	executor, ok := entry.(mappingExecutor)
+
+	return executor, ok
+}
+
+// prepare 验证 Mapping、构建字段计划并创建独立副本。
 func (m *Mapping[D, S]) prepare() (mapKey, mappingConfig, error) {
 	if m == nil {
 		return mapKey{}, nil, fmt.Errorf("mapper: mapping cannot be nil")
@@ -34,6 +54,9 @@ func (m *Mapping[D, S]) prepare() (mapKey, mappingConfig, error) {
 	if err := validateMapping(m); err != nil {
 		return mapKey{}, nil, err
 	}
+
+	// 校验通过后构建字段计划，执行期直接按下标访问。
+	m.plan = buildPlan(m)
 
 	cloned := m.clone()
 
@@ -49,11 +72,7 @@ func (m *Mapping[D, S]) prepare() (mapKey, mappingConfig, error) {
 // 所有配置验证成功后，才会一次性提交到 Registry。
 func Initialize(mappings ...mappingConfig) error {
 	// 检查是否已经初始化。
-	registry.RLock()
-	initialized := registry.initialized
-	registry.RUnlock()
-
-	if initialized {
+	if registry.Load() != nil {
 		return fmt.Errorf("mapper: already initialized")
 	}
 
@@ -81,17 +100,10 @@ func Initialize(mappings ...mappingConfig) error {
 		prepared[key] = cloned
 	}
 
-	// 所有配置准备完成后，一次性提交。
-	registry.Lock()
-	defer registry.Unlock()
-
-	// 防止并发初始化。
-	if registry.initialized {
+	// 所有配置准备完成后，一次性提交；CAS 保证只成功一次。
+	if !registry.CompareAndSwap(nil, &registrySnapshot{mappings: prepared}) {
 		return fmt.Errorf("mapper: already initialized")
 	}
-
-	registry.mappings = prepared
-	registry.initialized = true
 
 	return nil
 }

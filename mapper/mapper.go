@@ -35,35 +35,14 @@ func Map[D any, S any](source S) (D, error) {
 	}
 
 	// 构建映射查找键，按去指针后的底层类型匹配。
-	key := mapKey{
-		source:      baseType(sourceType),
-		destination: baseType(destinationType),
-	}
+	executor, ok := lookup(sourceType, destinationType)
+	if !ok {
+		if registry.Load() == nil {
+			return result, fmt.Errorf("mapper: not initialized")
+		}
 
-	// 从全局 Registry 获取映射配置。
-	registry.RLock()
-
-	if !registry.initialized {
-		registry.RUnlock()
-		return result, fmt.Errorf("mapper: not initialized")
-	}
-
-	entry, exists := registry.mappings[key]
-
-	registry.RUnlock()
-
-	if !exists {
 		return result, fmt.Errorf(
 			"mapper: mapping configuration not found from %s to %s",
-			sourceType,
-			destinationType,
-		)
-	}
-
-	executor, ok := entry.(mappingExecutor)
-	if !ok {
-		return result, fmt.Errorf(
-			"mapper: invalid mapping configuration from %s to %s",
 			sourceType,
 			destinationType,
 		)

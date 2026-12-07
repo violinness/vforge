@@ -9,6 +9,9 @@ type Mapping[D any, S any] struct {
 	ignored      map[string]bool
 	sourceFields map[string]string
 	customFields map[string]fieldMapper
+
+	// plan 初始化期构建的字段计划，执行期直接遍历。
+	plan []fieldPlan
 }
 
 // CreateMap 创建一条映射配置。
@@ -49,6 +52,11 @@ func (m *Mapping[D, S]) clone() *Mapping[D, S] {
 
 	for key, value := range m.customFields {
 		cloned.customFields[key] = value
+	}
+
+	if m.plan != nil {
+		cloned.plan = make([]fieldPlan, len(m.plan))
+		copy(cloned.plan, m.plan)
 	}
 
 	return cloned

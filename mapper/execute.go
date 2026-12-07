@@ -12,7 +12,7 @@ type mappingExecutor interface {
 	execute(rawSource reflect.Value, destination reflect.Value) error
 }
 
-// execute 按配置把源值写入目标值。
+// execute 按字段计划把源值写入目标值。
 // rawSource 保留调用方传入的原始形态，destination 必须是可设置的结构体值。
 func (m *Mapping[D, S]) execute(
 	rawSource reflect.Value,
@@ -30,36 +30,17 @@ func (m *Mapping[D, S]) execute(
 		)
 	}
 
-	destinationType := destination.Type()
+	for i := range m.plan {
+		item := &m.plan[i]
 
-	// 遍历目标结构体字段。
-	for i := 0; i < destination.NumField(); i++ {
-		destinationField := destinationType.Field(i)
-		destinationFieldValue := destination.Field(i)
+		destinationFieldValue := destination.Field(item.destinationIndex)
 
-		// 跳过非导出字段。
-		if destinationField.PkgPath != "" {
-			continue
-		}
-
-		// 跳过不可设置字段。
-		if !destinationFieldValue.CanSet() {
-			continue
-		}
-
-		fieldName := destinationField.Name
-
-		// 1. 忽略字段。
-		if m.ignored[fieldName] {
-			continue
-		}
-
-		// 2. 自定义字段映射。
-		if custom, ok := m.customFields[fieldName]; ok {
-			if err := custom.mapValue(rawSource, destination); err != nil {
+		// 1. 自定义字段映射。
+		if item.custom != nil {
+			if err := item.custom.mapValue(rawSource, destination); err != nil {
 				return fmt.Errorf(
 					"mapper: custom mapping field %s failed: %w",
-					fieldName,
+					item.name,
 					err,
 				)
 			}
@@ -67,34 +48,37 @@ func (m *Mapping[D, S]) execute(
 			continue
 		}
 
-		// 3. 获取源字段名称。
-		sourceFieldName := fieldName
-
-		if name, ok := m.sourceFields[fieldName]; ok {
-			sourceFieldName = name
-		}
-
-		sourceFieldValue := sourceValue.FieldByName(sourceFieldName)
-
-		// 源字段不存在，跳过。
-		if !sourceFieldValue.IsValid() {
+		if item.sourceIndex == nil {
 			continue
 		}
 
-		// 源字段不可访问，返回错误。
-		if !sourceFieldValue.CanInterface() {
+		// 2. 按索引路径取源字段，嵌入指针为 nil 时跳过。
+		sourceFieldValue, ok := fieldByIndex(sourceValue, item.sourceIndex)
+		if !ok {
+			continue
+		}
+
+		if !item.sourceAccessible {
 			return fmt.Errorf(
 				"mapper: source field %s is not accessible",
-				sourceFieldName,
+				item.sourceName,
 			)
 		}
 
-		// 检查字段类型并转换。
-		converted, err := convertValue(sourceFieldValue, destinationFieldValue.Type())
+		// 3. 需要转换时走 convertValue，否则直接赋值。
+		if !item.needConvert {
+			destinationFieldValue.Set(sourceFieldValue)
+			continue
+		}
+
+		converted, err := convertValue(
+			sourceFieldValue,
+			item.destinationType,
+		)
 		if err != nil {
 			return fmt.Errorf(
 				"mapper: cannot map field %s: %w",
-				fieldName,
+				item.name,
 				err,
 			)
 		}

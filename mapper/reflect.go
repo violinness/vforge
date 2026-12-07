@@ -64,3 +64,22 @@ func adapt(v reflect.Value, target reflect.Type) (reflect.Value, bool) {
 
 	return reflect.Value{}, false
 }
+
+// fieldByIndex 按索引路径逐层取字段。
+// 路径中途遇到 nil 嵌入指针时返回 ok=false，而不是像
+// reflect.Value.FieldByIndex 那样 panic。
+func fieldByIndex(v reflect.Value, index []int) (reflect.Value, bool) {
+	for i, x := range index {
+		if i > 0 && v.Kind() == reflect.Ptr {
+			if v.IsNil() {
+				return reflect.Value{}, false
+			}
+
+			v = v.Elem()
+		}
+
+		v = v.Field(x)
+	}
+
+	return v, true
+}

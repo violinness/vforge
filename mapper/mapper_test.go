@@ -31,11 +31,7 @@ type AccountDestination struct {
 
 // resetRegistry 重置全局 Registry，供各测试独立初始化。
 func resetRegistry() {
-	registry.Lock()
-	defer registry.Unlock()
-
-	registry.mappings = make(map[mapKey]mappingConfig)
-	registry.initialized = false
+	registry.Store(nil)
 }
 
 // 独立映射配置
