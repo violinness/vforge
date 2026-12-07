@@ -84,7 +84,8 @@ func convertValue(
 
 	if !canConvert(source.Type(), destination) {
 		return reflect.Value{}, fmt.Errorf(
-			"cannot convert %s to %s",
+			"%w: cannot convert %s to %s",
+			ErrIncompatibleType,
 			source.Type(),
 			destination,
 		)

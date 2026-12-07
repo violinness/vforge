@@ -13,9 +13,7 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 	// 源类型和目标类型必须是结构体。
 	if sourceType.Kind() != reflect.Struct ||
 		destinationType.Kind() != reflect.Struct {
-		return fmt.Errorf(
-			"mapper: source and destination must be structs",
-		)
+		return ErrNotStruct
 	}
 
 	// 检查 Ignore 配置的目标字段。
@@ -134,7 +132,8 @@ func validateField(
 	field, ok := typ.FieldByName(fieldName)
 	if !ok {
 		return reflect.StructField{}, fmt.Errorf(
-			"field %q does not exist in %s",
+			"%w: %q in %s",
+			ErrFieldNotFound,
 			fieldName,
 			typ,
 		)
@@ -142,7 +141,8 @@ func validateField(
 
 	if field.PkgPath != "" {
 		return reflect.StructField{}, fmt.Errorf(
-			"field %q in %s is not exported",
+			"%w: %q in %s",
+			ErrFieldNotExported,
 			fieldName,
 			typ,
 		)
@@ -158,7 +158,8 @@ func validateFieldType(
 ) error {
 	if !canConvert(sourceType, destinationType) {
 		return fmt.Errorf(
-			"cannot convert %s to %s",
+			"%w: cannot convert %s to %s",
+			ErrIncompatibleType,
 			sourceType,
 			destinationType,
 		)

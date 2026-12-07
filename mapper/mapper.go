@@ -33,7 +33,7 @@ func New(mappings ...mappingConfig) (*Mapper, error) {
 // 初始化失败不会污染全局状态，可以修正配置后重试。
 func Initialize(mappings ...mappingConfig) error {
 	if defaultMapper.Load() != nil {
-		return fmt.Errorf("mapper: already initialized")
+		return ErrAlreadyInitialized
 	}
 
 	m, err := New(mappings...)
@@ -42,7 +42,7 @@ func Initialize(mappings ...mappingConfig) error {
 	}
 
 	if !defaultMapper.CompareAndSwap(nil, m) {
-		return fmt.Errorf("mapper: already initialized")
+		return ErrAlreadyInitialized
 	}
 
 	return nil
@@ -94,7 +94,7 @@ func (m *Mapper) initialized() bool {
 // 源为 nil 时保持目标对象不变。
 func (m *Mapper) MapTo(destination any, source any) error {
 	if !m.initialized() {
-		return fmt.Errorf("mapper: not initialized")
+		return ErrNotInitialized
 	}
 
 	destinationPointer := reflect.ValueOf(destination)
@@ -102,7 +102,7 @@ func (m *Mapper) MapTo(destination any, source any) error {
 	if !destinationPointer.IsValid() ||
 		destinationPointer.Kind() != reflect.Ptr ||
 		destinationPointer.IsNil() {
-		return fmt.Errorf("mapper: destination must be a non-nil pointer")
+		return ErrInvalidDestination
 	}
 
 	// 支持 **T 形式的目标，逐层分配后拿到可设置的结构体值。
@@ -110,7 +110,8 @@ func (m *Mapper) MapTo(destination any, source any) error {
 
 	if target.Kind() != reflect.Struct {
 		return fmt.Errorf(
-			"mapper: destination %s must be a struct",
+			"%w: destination %s",
+			ErrNotStruct,
 			target.Type(),
 		)
 	}
@@ -125,7 +126,8 @@ func (m *Mapper) MapTo(destination any, source any) error {
 	executor, ok := m.lookup(rawSource.Type(), target.Type())
 	if !ok {
 		return fmt.Errorf(
-			"mapper: mapping configuration not found from %s to %s",
+			"%w: from %s to %s",
+			ErrMappingNotFound,
 			rawSource.Type(),
 			target.Type(),
 		)
@@ -139,7 +141,7 @@ func mapValue[D any](m *Mapper, rawSource reflect.Value) (D, error) {
 	var result D
 
 	if !m.initialized() {
-		return result, fmt.Errorf("mapper: not initialized")
+		return result, ErrNotInitialized
 	}
 
 	sourceValue, ok := indirect(rawSource)
@@ -150,7 +152,8 @@ func mapValue[D any](m *Mapper, rawSource reflect.Value) (D, error) {
 
 	if sourceValue.Kind() != reflect.Struct {
 		return result, fmt.Errorf(
-			"mapper: source %s must be a struct",
+			"%w: source %s",
+			ErrNotStruct,
 			rawSource.Type(),
 		)
 	}
@@ -159,7 +162,8 @@ func mapValue[D any](m *Mapper, rawSource reflect.Value) (D, error) {
 
 	if baseType(destinationType).Kind() != reflect.Struct {
 		return result, fmt.Errorf(
-			"mapper: destination %s must be a struct",
+			"%w: destination %s",
+			ErrNotStruct,
 			destinationType,
 		)
 	}
@@ -167,7 +171,8 @@ func mapValue[D any](m *Mapper, rawSource reflect.Value) (D, error) {
 	executor, ok := m.lookup(rawSource.Type(), destinationType)
 	if !ok {
 		return result, fmt.Errorf(
-			"mapper: mapping configuration not found from %s to %s",
+			"%w: from %s to %s",
+			ErrMappingNotFound,
 			rawSource.Type(),
 			destinationType,
 		)

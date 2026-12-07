@@ -1,6 +1,7 @@
 package mapper_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/violinness/vforge/mapper"
@@ -149,5 +150,140 @@ func TestExternalMapListAndMapTo(t *testing.T) {
 	// 诊断报告在外部包可用。
 	if report := m.Report(); report == "" {
 		t.Fatal("报告不应为空")
+	}
+}
+
+// extNode 自引用结构体，用于验证嵌套深度上限。
+type extNode struct {
+	Value int
+	Next  *extNode
+}
+
+// extNodeDTO 自引用结构体的目标类型。
+type extNodeDTO struct {
+	Value int
+	Next  *extNodeDTO
+}
+
+// TestExternalSentinelErrors 外部包可以用 errors.Is 判断错误类型。
+func TestExternalSentinelErrors(t *testing.T) {
+	m, err := mapper.New(userMappings()...)
+	if err != nil {
+		t.Fatalf("构建失败: %v", err)
+	}
+
+	cases := []struct {
+		name     string
+		run      func() error
+		sentinel error
+	}{
+		{
+			name: "未注册的类型对",
+			run: func() error {
+				_, err := mapper.MapWith[extDeptDTO](m, extDept{ID: 1})
+				return err
+			},
+			sentinel: mapper.ErrMappingNotFound,
+		},
+		{
+			name: "实例未初始化",
+			run: func() error {
+				var nilMapper *mapper.Mapper
+				_, err := mapper.MapWith[extUserDTO](nilMapper, extUser{})
+				return err
+			},
+			sentinel: mapper.ErrNotInitialized,
+		},
+		{
+			name: "MapTo 目标不是非 nil 指针",
+			run: func() error {
+				return m.MapTo(extUserDTO{}, extUser{})
+			},
+			sentinel: mapper.ErrInvalidDestination,
+		},
+		{
+			name: "目标不是结构体",
+			run: func() error {
+				_, err := mapper.MapWith[int](m, extUser{})
+				return err
+			},
+			sentinel: mapper.ErrNotStruct,
+		},
+		{
+			name: "MapFrom 目标字段不存在",
+			run: func() error {
+				_, err := mapper.New(mapper.CreateMap[extUserDTO, extUser]().
+					MapFrom("NotExist", "Name"))
+				return err
+			},
+			sentinel: mapper.ErrFieldNotFound,
+		},
+		{
+			name: "字段类型不兼容",
+			run: func() error {
+				_, err := mapper.New(mapper.CreateMap[extUserDTO, extUser]().
+					MapFrom("UserName", "ID"))
+				return err
+			},
+			sentinel: mapper.ErrIncompatibleType,
+		},
+		{
+			name: "传入 nil 配置",
+			run: func() error {
+				_, err := mapper.New(nil)
+				return err
+			},
+			sentinel: mapper.ErrNilMapping,
+		},
+		{
+			name: "同一类型对重复注册",
+			run: func() error {
+				all := append(userMappings(), userMappings()...)
+				_, err := mapper.New(all...)
+				return err
+			},
+			sentinel: mapper.ErrDuplicateMapping,
+		},
+		{
+			name: "嵌套配置缺失",
+			run: func() error {
+				_, err := mapper.New(mapper.CreateMap[extEmployeeDTO, extEmployee]())
+				return err
+			},
+			sentinel: mapper.ErrMappingNotFound,
+		},
+	}
+
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			err := item.run()
+			if err == nil {
+				t.Fatal("应当报错")
+			}
+
+			if !errors.Is(err, item.sentinel) {
+				t.Fatalf("errors.Is 应当匹配 %v，实际: %v", item.sentinel, err)
+			}
+		})
+	}
+}
+
+// TestExternalDepthExceeded 自引用结构体链超过深度上限时返回哨兵错误。
+func TestExternalDepthExceeded(t *testing.T) {
+	m, err := mapper.New(mapper.CreateMap[extNodeDTO, extNode]())
+	if err != nil {
+		t.Fatalf("构建失败: %v", err)
+	}
+
+	head := &extNode{Value: 0}
+	current := head
+
+	for i := 0; i < 20; i++ {
+		current.Next = &extNode{Value: i + 1}
+		current = current.Next
+	}
+
+	if _, err := mapper.MapWith[extNodeDTO](m, head); !errors.Is(err, mapper.ErrDepthExceeded) {
+		t.Fatalf("应返回 ErrDepthExceeded，实际: %v", err)
 	}
 }

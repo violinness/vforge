@@ -31,7 +31,8 @@ func (m *Mapping[D, S]) execute(
 ) error {
 	if depth > maxNestedDepth {
 		return fmt.Errorf(
-			"mapper: nested mapping depth exceeds %d",
+			"%w: exceeds %d",
+			ErrDepthExceeded,
 			maxNestedDepth,
 		)
 	}
@@ -43,9 +44,7 @@ func (m *Mapping[D, S]) execute(
 
 	if sourceValue.Kind() != reflect.Struct ||
 		destination.Kind() != reflect.Struct {
-		return fmt.Errorf(
-			"mapper: source and destination must be structs",
-		)
+		return ErrNotStruct
 	}
 
 	for i := range m.plan {
@@ -78,7 +77,8 @@ func (m *Mapping[D, S]) execute(
 
 		if !item.sourceAccessible {
 			return fmt.Errorf(
-				"mapper: source field %s is not accessible",
+				"%w: source field %s",
+				ErrFieldNotExported,
 				item.sourceName,
 			)
 		}
@@ -93,7 +93,8 @@ func (m *Mapping[D, S]) execute(
 			executor, ok := owner.lookup(item.sourceType, item.destinationType)
 			if !ok {
 				return fmt.Errorf(
-					"mapper: nested mapping configuration not found from %s to %s",
+					"%w: from %s to %s",
+					ErrMappingNotFound,
 					item.sourceType,
 					item.destinationType,
 				)

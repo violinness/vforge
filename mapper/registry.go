@@ -30,7 +30,7 @@ type registrySnapshot struct {
 // prepare 验证 Mapping、构建字段计划并创建独立副本。
 func (m *Mapping[D, S]) prepare() (mapKey, mappingConfig, error) {
 	if m == nil {
-		return mapKey{}, nil, fmt.Errorf("mapper: mapping cannot be nil")
+		return mapKey{}, nil, ErrNilMapping
 	}
 
 	if err := validateMapping(m); err != nil {
@@ -57,7 +57,7 @@ func prepareAll(mappings []mappingConfig) (map[mapKey]mappingConfig, error) {
 
 	for _, mapping := range mappings {
 		if mapping == nil {
-			return nil, fmt.Errorf("mapper: mapping cannot be nil")
+			return nil, ErrNilMapping
 		}
 
 		key, cloned, err := mapping.prepare()
@@ -67,7 +67,8 @@ func prepareAll(mappings []mappingConfig) (map[mapKey]mappingConfig, error) {
 
 		if _, exists := prepared[key]; exists {
 			return nil, fmt.Errorf(
-				"mapper: duplicate mapping from %s to %s",
+				"%w: from %s to %s",
+				ErrDuplicateMapping,
 				key.source,
 				key.destination,
 			)
@@ -86,7 +87,8 @@ func prepareAll(mappings []mappingConfig) (map[mapKey]mappingConfig, error) {
 		for _, ref := range collector.nestedRefs() {
 			if _, exists := prepared[ref]; !exists {
 				return nil, fmt.Errorf(
-					"mapper: nested mapping configuration not found from %s to %s, required by %s",
+					"%w: from %s to %s, required by %s",
+					ErrMappingNotFound,
 					ref.source,
 					ref.destination,
 					key.destination,

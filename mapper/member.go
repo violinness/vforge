@@ -49,7 +49,8 @@ func (m *Mapping[D, S]) registerCustom(
 			adapted, ok := adapt(source, sourceType)
 			if !ok {
 				return fmt.Errorf(
-					"mapper: cannot adapt source %s to %s",
+					"%w: cannot adapt source %s to %s",
+					ErrIncompatibleType,
 					source.Type(),
 					sourceType,
 				)
@@ -57,7 +58,11 @@ func (m *Mapping[D, S]) registerCustom(
 
 			src, ok := adapted.Interface().(S)
 			if !ok {
-				return fmt.Errorf("mapper: invalid source type")
+				return fmt.Errorf(
+					"%w: source is not %s",
+					ErrIncompatibleType,
+					sourceType,
+				)
 			}
 
 			value, err := convert(src)
@@ -68,7 +73,8 @@ func (m *Mapping[D, S]) registerCustom(
 			field := destination.FieldByName(destinationField)
 			if !field.IsValid() || !field.CanSet() {
 				return fmt.Errorf(
-					"mapper: invalid destination field %s",
+					"%w: %s",
+					ErrFieldNotFound,
 					destinationField,
 				)
 			}
@@ -80,7 +86,8 @@ func (m *Mapping[D, S]) registerCustom(
 					return nil
 				default:
 					return fmt.Errorf(
-						"mapper: cannot assign nil to field %s",
+						"%w: cannot assign nil to field %s",
+						ErrIncompatibleType,
 						destinationField,
 					)
 				}
