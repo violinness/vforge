@@ -43,7 +43,10 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 		if err := validateFieldType(
 			sourceField.Type,
 			destinationField.Type,
-		); err != nil {
+		); err != nil && !isNestedCandidate(
+			sourceField.Type,
+			destinationField.Type,
+		) {
 			return fmt.Errorf(
 				"mapper: MapFrom field %s: %w",
 				destinationName,
@@ -108,7 +111,10 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 		if err := validateFieldType(
 			sourceField.Type,
 			destinationField.Type,
-		); err != nil {
+		); err != nil && !isNestedCandidate(
+			sourceField.Type,
+			destinationField.Type,
+		) {
 			return fmt.Errorf(
 				"mapper: default mapping field %s: %w",
 				fieldName,

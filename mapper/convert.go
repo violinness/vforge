@@ -54,6 +54,25 @@ func canConvert(source reflect.Type, destination reflect.Type) bool {
 	return family != familyNone && family == familyOf(destination.Kind())
 }
 
+// isNestedCandidate 判断字段是否应通过嵌套映射递归转换。
+// 条件：源与目标都是结构体（可带指针层），且不能直接赋值或同族转换。
+// 例如 u.Dept -> dto.DeptDTO，需要另行注册 Dept -> DeptDTO 的映射配置。
+func isNestedCandidate(
+	source reflect.Type,
+	destination reflect.Type,
+) bool {
+	if source.AssignableTo(destination) {
+		return false
+	}
+
+	if canConvert(source, destination) {
+		return false
+	}
+
+	return baseType(source).Kind() == reflect.Struct &&
+		baseType(destination).Kind() == reflect.Struct
+}
+
 // convertValue 把源值转换为目标类型。
 func convertValue(
 	source reflect.Value,

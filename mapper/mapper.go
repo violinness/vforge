@@ -51,7 +51,7 @@ func Map[D any, S any](source S) (D, error) {
 	// 目标为指针时先分配，保证拿到可设置的结构体值。
 	destinationValue := allocate(reflect.ValueOf(&result).Elem())
 
-	if err := executor.execute(rawSource, destinationValue); err != nil {
+	if err := executor.execute(rawSource, destinationValue, 0); err != nil {
 		return result, err
 	}
 

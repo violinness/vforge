@@ -16,6 +16,12 @@ type mappingConfig interface {
 	prepare() (mapKey, mappingConfig, error)
 }
 
+// nestedCollector 声明一条配置引用的嵌套映射，
+// 供 Initialize 在提交前校验嵌套配置是否齐全。
+type nestedCollector interface {
+	nestedRefs() []mapKey
+}
+
 // registrySnapshot 是不可变的配置快照。
 // Initialize 只能成功提交一次，之后读路径不再需要加锁。
 type registrySnapshot struct {
@@ -98,6 +104,25 @@ func Initialize(mappings ...mappingConfig) error {
 		}
 
 		prepared[key] = cloned
+	}
+
+	// 提交前校验嵌套映射是否齐全，保持"配置期就报错"的契约。
+	for key, config := range prepared {
+		collector, ok := config.(nestedCollector)
+		if !ok {
+			continue
+		}
+
+		for _, ref := range collector.nestedRefs() {
+			if _, exists := prepared[ref]; !exists {
+				return fmt.Errorf(
+					"mapper: nested mapping configuration not found from %s to %s, required by %s",
+					ref.source,
+					ref.destination,
+					key.destination,
+				)
+			}
+		}
 	}
 
 	// 所有配置准备完成后，一次性提交；CAS 保证只成功一次。

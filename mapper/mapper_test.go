@@ -430,3 +430,131 @@ func TestConverterCrossFamilyBlocked(t *testing.T) {
 		t.Logf("初始化期报错: %v", err)
 	}
 }
+
+// Dept 嵌套映射源结构体。
+type Dept struct {
+	ID   int
+	Name string
+}
+
+// DeptDTO 嵌套映射目标结构体。
+type DeptDTO struct {
+	ID       int64
+	DeptName string
+}
+
+// Employee 含嵌套结构体字段。
+type Employee struct {
+	ID   int
+	Dept Dept
+}
+
+// EmployeeDTO 含嵌套结构体字段的目标。
+type EmployeeDTO struct {
+	ID   int
+	Dept DeptDTO
+}
+
+// Leader 含嵌套指针字段。
+type Leader struct {
+	ID   int
+	Dept *Dept
+}
+
+// LeaderDTO 含嵌套指针字段的目标。
+type LeaderDTO struct {
+	ID   int
+	Dept *DeptDTO
+}
+
+func deptMappingConfig() *Mapping[DeptDTO, Dept] {
+	return CreateMap[DeptDTO, Dept]().MapFrom("DeptName", "Name")
+}
+
+func TestNestedStructMapping(t *testing.T) {
+	resetRegistry()
+
+	err := Initialize(
+		deptMappingConfig(),
+		CreateMap[EmployeeDTO, Employee](),
+	)
+	if err != nil {
+		t.Fatalf("初始化失败: %v", err)
+	}
+
+	result, err := Map[EmployeeDTO](Employee{
+		ID:   1,
+		Dept: Dept{ID: 10, Name: "研发"},
+	})
+	if err != nil {
+		t.Fatalf("嵌套映射失败: %v", err)
+	}
+
+	if result.ID != 1 || result.Dept.ID != 10 || result.Dept.DeptName != "研发" {
+		t.Fatalf("嵌套映射结果错误: %+v", result)
+	}
+}
+
+func TestNestedPointerMapping(t *testing.T) {
+	resetRegistry()
+
+	err := Initialize(
+		deptMappingConfig(),
+		CreateMap[LeaderDTO, Leader](),
+	)
+	if err != nil {
+		t.Fatalf("初始化失败: %v", err)
+	}
+
+	result, err := Map[LeaderDTO](Leader{
+		ID:   1,
+		Dept: &Dept{ID: 10, Name: "研发"},
+	})
+	if err != nil {
+		t.Fatalf("嵌套指针映射失败: %v", err)
+	}
+
+	if result.Dept == nil || result.Dept.ID != 10 || result.Dept.DeptName != "研发" {
+		t.Fatalf("嵌套指针映射结果错误: %+v", result)
+	}
+
+	// 源为 nil 指针时保持零值。
+	nilResult, err := Map[LeaderDTO](Leader{ID: 2})
+	if err != nil {
+		t.Fatalf("nil 嵌套指针不应报错: %v", err)
+	}
+
+	if nilResult.Dept != nil {
+		t.Fatalf("nil 嵌套指针应保持 nil: %+v", nilResult)
+	}
+}
+
+func TestNestedMappingMissingConfig(t *testing.T) {
+	resetRegistry()
+
+	// 只注册外层，缺少 Dept -> DeptDTO 的配置。
+	err := Initialize(CreateMap[EmployeeDTO, Employee]())
+	if err == nil {
+		t.Fatal("缺少嵌套配置应在初始化期报错")
+	}
+
+	t.Logf("初始化期报错: %v", err)
+}
+
+func TestNestedMappingUnregisteredType(t *testing.T) {
+	resetRegistry()
+
+	// 目标字段是结构体但源字段不是结构体，应在初始化期被拒绝。
+	type BadSource struct {
+		Dept string
+	}
+	type BadDestination struct {
+		Dept DeptDTO
+	}
+
+	if err := Initialize(CreateMap[BadDestination, BadSource]()); err == nil {
+		t.Fatal("类型不兼容应在初始化期报错")
+	} else {
+		t.Logf("初始化期报错: %v", err)
+	}
+}

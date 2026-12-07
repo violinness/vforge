@@ -18,6 +18,9 @@ type fieldPlan struct {
 	// sourceName 源字段名，用于错误信息。
 	sourceName string
 
+	// sourceType 源字段类型。
+	sourceType reflect.Type
+
 	// sourceAccessible 源字段是否导出。
 	sourceAccessible bool
 
@@ -26,6 +29,9 @@ type fieldPlan struct {
 
 	// needConvert 源类型是否需要显式转换。
 	needConvert bool
+
+	// nested 源与目标是不同的结构体类型，需要递归调用嵌套映射。
+	nested bool
 
 	// custom 自定义映射，nil 表示走默认映射。
 	custom *fieldMapper
@@ -84,12 +90,38 @@ func buildPlan[D any, S any](m *Mapping[D, S]) []fieldPlan {
 			destinationIndex: i,
 			sourceIndex:      sourceField.Index,
 			sourceName:       sourceName,
+			sourceType:       sourceField.Type,
 			sourceAccessible: sourceField.PkgPath == "",
 			destinationType:  destinationField.Type,
+			nested: isNestedCandidate(
+				sourceField.Type,
+				destinationField.Type,
+			),
 			needConvert: !sourceField.Type.
 				AssignableTo(destinationField.Type),
 		})
 	}
 
 	return plan
+}
+
+// nestedRefs 返回字段计划中引用的嵌套映射键，
+// 供 Initialize 校验嵌套配置是否齐全。
+func (m *Mapping[D, S]) nestedRefs() []mapKey {
+	var refs []mapKey
+
+	for i := range m.plan {
+		item := &m.plan[i]
+
+		if !item.nested {
+			continue
+		}
+
+		refs = append(refs, mapKey{
+			source:      baseType(item.sourceType),
+			destination: baseType(item.destinationType),
+		})
+	}
+
+	return refs
 }
