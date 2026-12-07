@@ -1,6 +1,6 @@
 module github.com/violinness/vforge
 
-go 1.27.3
+go 1.25.0
 
 require gorm.io/gorm v1.31.3-0.20260914162115-b3d3bf219f02
 
