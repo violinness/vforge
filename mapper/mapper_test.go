@@ -29,9 +29,9 @@ type AccountDestination struct {
 	Label    string
 }
 
-// resetRegistry 重置全局 Registry，供各测试独立初始化。
+// resetRegistry 重置包级默认实例，供各测试独立初始化。
 func resetRegistry() {
-	registry.Store(nil)
+	defaultMapper.Store(nil)
 }
 
 // 独立映射配置
@@ -227,8 +227,8 @@ func TestMapListNilAndEmpty(t *testing.T) {
 		t.Fatalf("nil 切片不应报错: %v", err)
 	}
 
-	if nilResult != nil {
-		t.Fatalf("nil 切片应返回 nil: %+v", nilResult)
+	if nilResult == nil || len(nilResult) != 0 {
+		t.Fatalf("nil 切片应返回空切片: %+v", nilResult)
 	}
 
 	emptyResult, err := MapList[UserDestination]([]UserSource{})
@@ -556,5 +556,108 @@ func TestNestedMappingUnregisteredType(t *testing.T) {
 		t.Fatal("类型不兼容应在初始化期报错")
 	} else {
 		t.Logf("初始化期报错: %v", err)
+	}
+}
+
+func TestNewInstanceIsolation(t *testing.T) {
+	// 不依赖默认实例，两个实例可以持有不同配置。
+	first, err := New(userMappingConfig())
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	second, err := New(CreateMap[AccountDestination, AccountSource]().
+		MapFrom("UserName", "Name"))
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	// first 只认识 UserSource -> UserDestination。
+	if _, err := MapWith[UserDestination](first, UserSource{Name: "Tom", Age: 25}); err != nil {
+		t.Fatalf("first 实例映射失败: %v", err)
+	}
+
+	if _, err := MapWith[AccountDestination](first, AccountSource{Name: "Tom"}); err == nil {
+		t.Fatal("first 实例不应认识 AccountSource")
+	}
+
+	// second 只认识 AccountSource -> AccountDestination。
+	result, err := MapWith[AccountDestination](second, AccountSource{Name: "Jerry"})
+	if err != nil {
+		t.Fatalf("second 实例映射失败: %v", err)
+	}
+
+	if result.UserName != "Jerry" {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+
+	// 默认实例仍未初始化。
+	if Default() != nil {
+		t.Fatal("构建实例不应影响默认实例")
+	}
+
+	if _, err := Map[UserDestination](UserSource{Name: "Tom"}); err == nil {
+		t.Fatal("默认实例未初始化时应报错")
+	}
+}
+
+func TestNewReturnsErrorOnInvalidConfig(t *testing.T) {
+	// 配置非法时不应产生可用实例。
+	m, err := New(CreateMap[UserDestination, UserSource]().MapFrom("NotExist", "Name"))
+	if err == nil {
+		t.Fatal("非法配置应报错")
+	}
+
+	if m != nil {
+		t.Fatal("失败时不应返回实例")
+	}
+}
+
+func TestMapTo(t *testing.T) {
+	resetRegistry()
+
+	m, err := New(userMappingConfig())
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	var dto UserDestination
+
+	if err := m.MapTo(&dto, UserSource{Name: "Tom", Age: 25}); err != nil {
+		t.Fatalf("MapTo 失败: %v", err)
+	}
+
+	if dto.UserName != "Tom" || dto.Age != 25 {
+		t.Fatalf("映射结果错误: %+v", dto)
+	}
+
+	// 目标必须是非 nil 指针。
+	if err := m.MapTo(dto, UserSource{Name: "Tom"}); err == nil {
+		t.Fatal("非指针目标应报错")
+	}
+
+	var nilPointer *UserDestination
+	if err := m.MapTo(nilPointer, UserSource{Name: "Tom"}); err == nil {
+		t.Fatal("nil 指针目标应报错")
+	}
+}
+
+func TestMapToNilSourceKeepsDestination(t *testing.T) {
+	resetRegistry()
+
+	m, err := New(userMappingConfig())
+	if err != nil {
+		t.Fatalf("构建实例失败: %v", err)
+	}
+
+	dto := UserDestination{UserName: "keep", Age: 1}
+
+	var source *UserSource
+	if err := m.MapTo(&dto, source); err != nil {
+		t.Fatalf("nil 源不应报错: %v", err)
+	}
+
+	if dto.UserName != "keep" || dto.Age != 1 {
+		t.Fatalf("nil 源应保持目标不变: %+v", dto)
 	}
 }

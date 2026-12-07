@@ -3,7 +3,6 @@ package mapper
 import (
 	"fmt"
 	"reflect"
-	"sync/atomic"
 )
 
 type mapKey struct {
@@ -17,38 +16,15 @@ type mappingConfig interface {
 }
 
 // nestedCollector 声明一条配置引用的嵌套映射，
-// 供 Initialize 在提交前校验嵌套配置是否齐全。
+// 供提交前校验嵌套配置是否齐全。
 type nestedCollector interface {
 	nestedRefs() []mapKey
 }
 
 // registrySnapshot 是不可变的配置快照。
-// Initialize 只能成功提交一次，之后读路径不再需要加锁。
+// 提交之后读路径不再需要加锁。
 type registrySnapshot struct {
 	mappings map[mapKey]mappingConfig
-}
-
-// registry 保存已提交的配置快照；nil 表示尚未初始化。
-var registry atomic.Pointer[registrySnapshot]
-
-// lookup 按去指针后的底层类型查找映射配置。
-func lookup(source reflect.Type, destination reflect.Type) (mappingExecutor, bool) {
-	snapshot := registry.Load()
-	if snapshot == nil {
-		return nil, false
-	}
-
-	entry, ok := snapshot.mappings[mapKey{
-		source:      baseType(source),
-		destination: baseType(destination),
-	}]
-	if !ok {
-		return nil, false
-	}
-
-	executor, ok := entry.(mappingExecutor)
-
-	return executor, ok
 }
 
 // prepare 验证 Mapping、构建字段计划并创建独立副本。
@@ -74,29 +50,23 @@ func (m *Mapping[D, S]) prepare() (mapKey, mappingConfig, error) {
 	return key, cloned, nil
 }
 
-// Initialize 初始化全局 Mapper。
-// 所有配置验证成功后，才会一次性提交到 Registry。
-func Initialize(mappings ...mappingConfig) error {
-	// 检查是否已经初始化。
-	if registry.Load() != nil {
-		return fmt.Errorf("mapper: already initialized")
-	}
-
-	// 在局部构建 Registry，不修改全局状态。
+// prepareAll 校验全部配置并返回可以提交的映射表。
+// 任何一条配置失败都不会产生半成品结果。
+func prepareAll(mappings []mappingConfig) (map[mapKey]mappingConfig, error) {
 	prepared := make(map[mapKey]mappingConfig, len(mappings))
 
 	for _, mapping := range mappings {
 		if mapping == nil {
-			return fmt.Errorf("mapper: mapping cannot be nil")
+			return nil, fmt.Errorf("mapper: mapping cannot be nil")
 		}
 
 		key, cloned, err := mapping.prepare()
 		if err != nil {
-			return fmt.Errorf("mapper: prepare mapping failed: %w", err)
+			return nil, fmt.Errorf("mapper: prepare mapping failed: %w", err)
 		}
 
 		if _, exists := prepared[key]; exists {
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"mapper: duplicate mapping from %s to %s",
 				key.source,
 				key.destination,
@@ -115,7 +85,7 @@ func Initialize(mappings ...mappingConfig) error {
 
 		for _, ref := range collector.nestedRefs() {
 			if _, exists := prepared[ref]; !exists {
-				return fmt.Errorf(
+				return nil, fmt.Errorf(
 					"mapper: nested mapping configuration not found from %s to %s, required by %s",
 					ref.source,
 					ref.destination,
@@ -125,10 +95,5 @@ func Initialize(mappings ...mappingConfig) error {
 		}
 	}
 
-	// 所有配置准备完成后，一次性提交；CAS 保证只成功一次。
-	if !registry.CompareAndSwap(nil, &registrySnapshot{mappings: prepared}) {
-		return fmt.Errorf("mapper: already initialized")
-	}
-
-	return nil
+	return prepared, nil
 }

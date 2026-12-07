@@ -10,6 +10,7 @@ import (
 // 注册时用值类型、调用时传指针也能命中同一份配置。
 type mappingExecutor interface {
 	execute(
+		owner *Mapper,
 		rawSource reflect.Value,
 		destination reflect.Value,
 		depth int,
@@ -20,8 +21,10 @@ type mappingExecutor interface {
 const maxNestedDepth = 16
 
 // execute 按字段计划把源值写入目标值。
-// rawSource 保留调用方传入的原始形态，destination 必须是可设置的结构体值。
+// owner 用于查找嵌套映射配置，rawSource 保留调用方传入的原始形态，
+// destination 必须是可设置的结构体值。
 func (m *Mapping[D, S]) execute(
+	owner *Mapper,
 	rawSource reflect.Value,
 	destination reflect.Value,
 	depth int,
@@ -87,7 +90,7 @@ func (m *Mapping[D, S]) execute(
 				continue
 			}
 
-			executor, ok := lookup(item.sourceType, item.destinationType)
+			executor, ok := owner.lookup(item.sourceType, item.destinationType)
 			if !ok {
 				return fmt.Errorf(
 					"mapper: nested mapping configuration not found from %s to %s",
@@ -100,6 +103,7 @@ func (m *Mapping[D, S]) execute(
 			nestedDestination := allocate(destinationFieldValue)
 
 			if err := executor.execute(
+				owner,
 				sourceFieldValue,
 				nestedDestination,
 				depth+1,
