@@ -53,9 +53,26 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 	}
 
 	// 检查 ForMember 配置的目标字段。
-	for fieldName := range m.customFields {
-		if _, err := validateField(destinationType, fieldName); err != nil {
+	for fieldName, custom := range m.customFields {
+		destinationField, err := validateField(destinationType, fieldName)
+		if err != nil {
 			return fmt.Errorf("mapper: ForMember: %w", err)
+		}
+
+		// 类型化转换器在初始化期校验返回值类型。
+		if custom.targetType == nil {
+			continue
+		}
+
+		if err := validateFieldType(
+			custom.targetType,
+			destinationField.Type,
+		); err != nil {
+			return fmt.Errorf(
+				"mapper: ForMember field %s: %w",
+				fieldName,
+				err,
+			)
 		}
 	}
 

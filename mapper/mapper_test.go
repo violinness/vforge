@@ -49,9 +49,9 @@ func userMappingConfig() *Mapping[UserDestination, UserSource] {
 func accountMappingConfig() *Mapping[AccountDestination, AccountSource] {
 	return CreateMap[AccountDestination, AccountSource]().
 		MapFrom("UserName", "Name").
-		ForMember("Label", func(source AccountSource) (any, error) {
+		ForMember("Label", Convert(func(source AccountSource) (string, error) {
 			return fmt.Sprintf("%s#%d", source.Name, source.Status), nil
-		})
+		}))
 }
 
 func TestMapper(t *testing.T) {
@@ -268,9 +268,9 @@ func TestRegisterPointerTypes(t *testing.T) {
 	// 注册时用指针类型，调用时既可以传值也可以传指针。
 	config := CreateMap[*AccountDestination, *AccountSource]().
 		MapFrom("UserName", "Name").
-		ForMember("Label", func(source *AccountSource) (any, error) {
+		ForMember("Label", Convert(func(source *AccountSource) (string, error) {
 			return fmt.Sprintf("%s#%d", source.Name, source.Status), nil
-		})
+		}))
 
 	if err := Initialize(config); err != nil {
 		t.Fatalf("指针类型注册失败: %v", err)
@@ -292,5 +292,44 @@ func TestRegisterPointerTypes(t *testing.T) {
 
 	if fromValue == nil || fromValue.Label != "Jerry#2" {
 		t.Fatalf("映射结果错误: %+v", fromValue)
+	}
+}
+
+func TestForMemberTypeMismatchAtInitialize(t *testing.T) {
+	resetRegistry()
+
+	// 转换器声明返回 int，但目标字段 Label 是 string。
+	config := CreateMap[AccountDestination, AccountSource]().
+		ForMember("Label", Convert(func(source AccountSource) (int, error) {
+			return source.Status, nil
+		}))
+
+	err := Initialize(config)
+	if err == nil {
+		t.Fatal("返回值类型不兼容应在初始化期报错")
+	}
+
+	t.Logf("初始化期报错: %v", err)
+}
+
+func TestForMemberAnySkipsValidation(t *testing.T) {
+	resetRegistry()
+
+	config := CreateMap[AccountDestination, AccountSource]().
+		ForMemberAny("Label", func(source AccountSource) (any, error) {
+			return fmt.Sprintf("%s#%d", source.Name, source.Status), nil
+		})
+
+	if err := Initialize(config); err != nil {
+		t.Fatalf("ForMemberAny 初始化失败: %v", err)
+	}
+
+	result, err := Map[AccountDestination](AccountSource{Name: "Tom", Status: 3})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.Label != "Tom#3" {
+		t.Fatalf("映射结果错误: %+v", result)
 	}
 }
