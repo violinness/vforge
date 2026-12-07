@@ -13,10 +13,11 @@ type Mapping[D any, S any] struct {
 
 // CreateMap 创建一条映射配置。
 // D：目标类型，S：源类型。
+// 允许 D、S 为指针类型，注册时按去指针后的底层类型记录。
 func CreateMap[D any, S any]() *Mapping[D, S] {
 	return &Mapping[D, S]{
-		sourceType:      reflect.TypeOf((*S)(nil)).Elem(),
-		destinationType: reflect.TypeOf((*D)(nil)).Elem(),
+		sourceType:      baseType(reflect.TypeOf((*S)(nil)).Elem()),
+		destinationType: baseType(reflect.TypeOf((*D)(nil)).Elem()),
 		ignored:         make(map[string]bool),
 		sourceFields:    make(map[string]string),
 		customFields:    make(map[string]fieldMapper),

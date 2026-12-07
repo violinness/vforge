@@ -34,7 +34,19 @@ func (m *Mapping[D, S]) ForMember(
 ) *Mapping[D, S] {
 	m.customFields[destinationField] = fieldMapper{
 		mapValue: func(source reflect.Value, destination reflect.Value) error {
-			src, ok := source.Interface().(S)
+			// 注册时与调用时的指针层级可能不同，先对齐到 S。
+			sourceType := reflect.TypeOf((*S)(nil)).Elem()
+
+			adapted, ok := adapt(source, sourceType)
+			if !ok {
+				return fmt.Errorf(
+					"mapper: cannot adapt source %s to %s",
+					source.Type(),
+					sourceType,
+				)
+			}
+
+			src, ok := adapted.Interface().(S)
 			if !ok {
 				return fmt.Errorf("mapper: invalid source type")
 			}
