@@ -10,7 +10,7 @@ type fuzzDept struct {
 
 // fuzzDeptDTO 模糊测试用的嵌套目标结构体。
 type fuzzDeptDTO struct {
-	ID       int32
+	ID       int64
 	DeptName string
 }
 
@@ -26,7 +26,7 @@ type fuzzSource struct {
 // fuzzDestination 模糊测试用的目标结构体。
 type fuzzDestination struct {
 	Name    string
-	Age     int32
+	Age     int64
 	Enabled bool
 	Tags    []byte
 	Dept    *fuzzDeptDTO
@@ -80,8 +80,8 @@ func FuzzMap(f *testing.F) {
 			t.Fatalf("Name 不一致: %q != %q", dto.Name, name)
 		}
 
-		if dto.Age != int32(age) {
-			t.Fatalf("Age 不一致: %d != %d", dto.Age, int32(age))
+		if dto.Age != age {
+			t.Fatalf("Age 不一致: %d != %d", dto.Age, age)
 		}
 
 		if dto.Enabled != enabled {
@@ -96,7 +96,7 @@ func FuzzMap(f *testing.F) {
 			t.Fatal("Dept 不应为 nil")
 		}
 
-		if dto.Dept.ID != int32(deptID) || dto.Dept.DeptName != deptName {
+		if dto.Dept.ID != deptID || dto.Dept.DeptName != deptName {
 			t.Fatalf("Dept 不一致: %+v", dto.Dept)
 		}
 	})
@@ -120,7 +120,7 @@ func FuzzMapTo(f *testing.F) {
 			t.Fatalf("MapTo 失败: %v", err)
 		}
 
-		if dto.Name != name || dto.Age != int32(age) || dto.Enabled != enabled {
+		if dto.Name != name || dto.Age != age || dto.Enabled != enabled {
 			t.Fatalf("映射结果错误: %+v", dto)
 		}
 

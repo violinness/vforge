@@ -35,9 +35,26 @@
 //
 // # 类型转换
 //
-// 只允许同族转换：数值之间、命名类型与其底层类型、bool 之间。
-// 跨族转换（int -> string、string -> int、[]byte 与 string 互转、
-// 结构体之间）一律拒绝，需要时请用 ForMember 显式转换。
+// 只允许无损转换：可赋值类型、命名类型与其底层类型、bool 之间、string 之间，
+// 以及数值族内部 33 种不丢信息的组合（如 int32 -> int64、int32 -> float64、
+// float32 -> float64）。命名类型按底层 Kind 判断，与其底层类型等价。
+//
+// 有损转换一律在初始化期报 ErrIncompatibleType：
+// 窄化（int64 -> int8）、有符号与无符号互转（int -> uint）、
+// 浮点转整数（float64 -> int）、整数转浮点超出尾数位宽（int64 -> float64）、
+// float64 -> float32。跨族转换（int -> string、string -> int、
+// []byte 与 string 互转、结构体之间）同样拒绝。
+//
+// 需要截断时用 ForMember + Convert 显式接管，由调用方决定策略，
+// 转换函数可以返回错误拒绝越界值：
+//
+//	CreateMap[UserDTO, User]().
+//		ForMember("Age", mapper.Convert(func(u User) (int8, error) {
+//			if u.Age < -128 || u.Age > 127 {
+//				return 0, fmt.Errorf("age %d 超出 int8 范围", u.Age)
+//			}
+//			return int8(u.Age), nil
+//		}))
 //
 // # 语义
 //

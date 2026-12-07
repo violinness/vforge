@@ -151,18 +151,15 @@ func validateField(
 	return field, nil
 }
 
-// validateFieldType 检查源字段能否赋值或安全转换为目标字段。
+// validateFieldType 检查源字段能否赋值或无损转换为目标字段。
+// 有损转换（窄化、符号互转、浮点与整数互转）在这里被拒绝，
+// 需要时由调用方用 ForMember + Convert 显式处理。
 func validateFieldType(
 	sourceType reflect.Type,
 	destinationType reflect.Type,
 ) error {
 	if !canConvert(sourceType, destinationType) {
-		return fmt.Errorf(
-			"%w: cannot convert %s to %s",
-			ErrIncompatibleType,
-			sourceType,
-			destinationType,
-		)
+		return conversionError(sourceType, destinationType)
 	}
 
 	return nil
