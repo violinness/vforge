@@ -145,14 +145,14 @@ func validateField(
 	return field, nil
 }
 
-// validateFieldType 检查源字段能否直接赋值给目标字段。
+// validateFieldType 检查源字段能否赋值或安全转换为目标字段。
 func validateFieldType(
 	sourceType reflect.Type,
 	destinationType reflect.Type,
 ) error {
-	if !sourceType.AssignableTo(destinationType) {
+	if !canConvert(sourceType, destinationType) {
 		return fmt.Errorf(
-			"cannot assign %s to %s",
+			"cannot convert %s to %s",
 			sourceType,
 			destinationType,
 		)

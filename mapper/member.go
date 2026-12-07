@@ -88,15 +88,16 @@ func (m *Mapping[D, S]) registerCustom(
 
 			valueReflect := reflect.ValueOf(value)
 
-			if !valueReflect.Type().AssignableTo(field.Type()) {
+			converted, err := convertValue(valueReflect, field.Type())
+			if err != nil {
 				return fmt.Errorf(
-					"mapper: cannot assign %s to %s",
-					valueReflect.Type(),
-					field.Type(),
+					"mapper: field %s: %w",
+					destinationField,
+					err,
 				)
 			}
 
-			field.Set(valueReflect)
+			field.Set(converted)
 			return nil
 		},
 	}

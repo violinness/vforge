@@ -333,3 +333,104 @@ func TestForMemberAnySkipsValidation(t *testing.T) {
 		t.Fatalf("映射结果错误: %+v", result)
 	}
 }
+
+// OrderStatus 命名类型，用于验证命名类型与底层类型的互转。
+type OrderStatus int
+
+// ConvertSource 隐式转换测试源结构体。
+type ConvertSource struct {
+	Age     int32
+	Status  OrderStatus
+	Score   float32
+	Enabled bool
+	Title   string
+}
+
+// ConvertDestination 隐式转换测试目标结构体。
+type ConvertDestination struct {
+	Age     int64
+	Status  int
+	Score   float64
+	Enabled bool
+	Title   string
+}
+
+// BlockedDestination 用于验证跨族转换被拒绝。
+type BlockedDestination struct {
+	Age string
+}
+
+func TestImplicitConversion(t *testing.T) {
+	resetRegistry()
+
+	if err := Initialize(CreateMap[ConvertDestination, ConvertSource]()); err != nil {
+		t.Fatalf("初始化失败: %v", err)
+	}
+
+	result, err := Map[ConvertDestination](ConvertSource{
+		Age:     25,
+		Status:  OrderStatus(3),
+		Score:   98.5,
+		Enabled: true,
+		Title:   "Tom",
+	})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.Age != 25 || result.Status != 3 ||
+		result.Score != 98.5 || !result.Enabled || result.Title != "Tom" {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+}
+
+func TestImplicitConversionBlocked(t *testing.T) {
+	resetRegistry()
+
+	// int32 -> string 属于跨族转换，应在初始化期被拒绝。
+	err := Initialize(CreateMap[BlockedDestination, ConvertSource]())
+	if err == nil {
+		t.Fatal("跨族转换应在初始化期报错")
+	}
+
+	t.Logf("初始化期报错: %v", err)
+}
+
+func TestConverterImplicitConversion(t *testing.T) {
+	resetRegistry()
+
+	// 转换器声明返回 int32，目标字段是 int64，应通过同族转换完成赋值。
+	config := CreateMap[ConvertDestination, ConvertSource]().
+		ForMember("Age", Convert(func(source ConvertSource) (int32, error) {
+			return source.Age * 2, nil
+		}))
+
+	if err := Initialize(config); err != nil {
+		t.Fatalf("初始化失败: %v", err)
+	}
+
+	result, err := Map[ConvertDestination](ConvertSource{Age: 10})
+	if err != nil {
+		t.Fatalf("映射失败: %v", err)
+	}
+
+	if result.Age != 20 {
+		t.Fatalf("映射结果错误: %+v", result)
+	}
+}
+
+func TestConverterCrossFamilyBlocked(t *testing.T) {
+	resetRegistry()
+
+	// 转换器声明返回 int，目标字段是 string，应在初始化期被拒绝。
+	config := CreateMap[ConvertDestination, ConvertSource]().
+		ForMember("Title", Convert(func(source ConvertSource) (int, error) {
+			return int(source.Age), nil
+		}))
+
+	if err := Initialize(config); err == nil {
+		t.Fatal("跨族转换应在初始化期报错")
+	} else {
+		t.Logf("初始化期报错: %v", err)
+	}
+}

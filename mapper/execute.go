@@ -89,17 +89,17 @@ func (m *Mapping[D, S]) execute(
 			)
 		}
 
-		// 检查字段类型是否兼容。
-		if !sourceFieldValue.Type().AssignableTo(destinationFieldValue.Type()) {
+		// 检查字段类型并转换。
+		converted, err := convertValue(sourceFieldValue, destinationFieldValue.Type())
+		if err != nil {
 			return fmt.Errorf(
-				"mapper: cannot map field %s: %s to %s",
+				"mapper: cannot map field %s: %w",
 				fieldName,
-				sourceFieldValue.Type(),
-				destinationFieldValue.Type(),
+				err,
 			)
 		}
 
-		destinationFieldValue.Set(sourceFieldValue)
+		destinationFieldValue.Set(converted)
 	}
 
 	return nil
