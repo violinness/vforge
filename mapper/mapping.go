@@ -12,9 +12,6 @@ type Mapping[D any, S any] struct {
 
 	// nameConverter 命名约定转换函数，nil 表示只按同名字段映射。
 	nameConverter func(string) string
-
-	// plan 初始化期构建的字段计划，执行期直接遍历。
-	plan []fieldPlan
 }
 
 // Config 表示一条可以交给 New / Initialize 的映射配置。
@@ -42,40 +39,4 @@ func CreateMap[D any, S any]() *Mapping[D, S] {
 		sourceFields:    make(map[string]string),
 		customFields:    make(map[string]fieldMapper),
 	}
-}
-
-// clone 创建 Mapping 配置副本。
-// 用于初始化 Registry 时隔离原始配置。
-func (m *Mapping[D, S]) clone() *Mapping[D, S] {
-	if m == nil {
-		return nil
-	}
-
-	cloned := &Mapping[D, S]{
-		sourceType:      m.sourceType,
-		destinationType: m.destinationType,
-		ignored:         make(map[string]bool, len(m.ignored)),
-		sourceFields:    make(map[string]string, len(m.sourceFields)),
-		customFields:    make(map[string]fieldMapper, len(m.customFields)),
-		nameConverter:   m.nameConverter,
-	}
-
-	for key, value := range m.ignored {
-		cloned.ignored[key] = value
-	}
-
-	for key, value := range m.sourceFields {
-		cloned.sourceFields[key] = value
-	}
-
-	for key, value := range m.customFields {
-		cloned.customFields[key] = value
-	}
-
-	if m.plan != nil {
-		cloned.plan = make([]fieldPlan, len(m.plan))
-		copy(cloned.plan, m.plan)
-	}
-
-	return cloned
 }

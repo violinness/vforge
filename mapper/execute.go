@@ -5,25 +5,13 @@ import (
 	"reflect"
 )
 
-// mappingExecutor 执行一条映射配置。
-// 抽成接口后，Map 不再依赖具体的 Mapping[D, S] 类型，
-// 注册时用值类型、调用时传指针也能命中同一份配置。
-type mappingExecutor interface {
-	execute(
-		owner *Mapper,
-		rawSource reflect.Value,
-		destination reflect.Value,
-		depth int,
-	) error
-}
-
 // maxNestedDepth 嵌套映射的最大递归深度，防止自引用结构体无限递归。
 const maxNestedDepth = 16
 
 // execute 按字段计划把源值写入目标值。
 // owner 用于查找嵌套映射配置，rawSource 保留调用方传入的原始形态，
 // destination 必须是可设置的结构体值。
-func (m *Mapping[D, S]) execute(
+func (m *compiledMapping) execute(
 	owner *Mapper,
 	rawSource reflect.Value,
 	destination reflect.Value,
@@ -54,7 +42,7 @@ func (m *Mapping[D, S]) execute(
 
 		// 1. 自定义字段映射。
 		if item.custom != nil {
-			if err := item.custom.mapValue(rawSource, destination); err != nil {
+			if err := item.custom(rawSource, destinationFieldValue); err != nil {
 				return fmt.Errorf(
 					"mapper: custom mapping field %s failed: %w",
 					item.name,
@@ -62,10 +50,6 @@ func (m *Mapping[D, S]) execute(
 				)
 			}
 
-			continue
-		}
-
-		if item.sourceIndex == nil {
 			continue
 		}
 

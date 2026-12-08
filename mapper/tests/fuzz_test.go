@@ -1,6 +1,10 @@
-package mapper
+package mapper_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/violinness/vforge/mapper"
+)
 
 // fuzzDept 模糊测试用的嵌套源结构体。
 type fuzzDept struct {
@@ -33,12 +37,12 @@ type fuzzDestination struct {
 }
 
 // newFuzzMapper 构建模糊测试用的映射器实例。
-func newFuzzMapper(t testing.TB) *Mapper {
+func newFuzzMapper(t testing.TB) *mapper.Mapper {
 	t.Helper()
 
-	m, err := New(
-		CreateMap[fuzzDeptDTO, fuzzDept]().MapFrom("DeptName", "Name"),
-		CreateMap[fuzzDestination, fuzzSource](),
+	m, err := mapper.New(
+		mapper.CreateMap[fuzzDeptDTO, fuzzDept]().MapFrom("DeptName", "Name"),
+		mapper.CreateMap[fuzzDestination, fuzzSource](),
 	)
 	if err != nil {
 		t.Fatalf("构建实例失败: %v", err)
@@ -71,7 +75,7 @@ func FuzzMap(f *testing.F) {
 			Dept:    &fuzzDept{ID: deptID, Name: deptName},
 		}
 
-		dto, err := MapWith[fuzzDestination](m, source)
+		dto, err := mapper.MapWith[fuzzDestination](m, source)
 		if err != nil {
 			t.Fatalf("映射失败: %v", err)
 		}
@@ -140,7 +144,7 @@ func FuzzMapNilSource(f *testing.F) {
 	f.Fuzz(func(t *testing.T, _ string) {
 		var source *fuzzSource
 
-		dto, err := MapWith[fuzzDestination](m, source)
+		dto, err := mapper.MapWith[fuzzDestination](m, source)
 		if err != nil {
 			t.Fatalf("nil 源不应报错: %v", err)
 		}

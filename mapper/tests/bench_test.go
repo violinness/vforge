@@ -1,6 +1,10 @@
-package mapper
+package mapper_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/violinness/vforge/mapper"
+)
 
 // BenchSource 基准测试源结构体，20 个字段贴近真实 DTO 规模。
 type BenchSource struct {
@@ -59,19 +63,8 @@ func benchSource() BenchSource {
 	}
 }
 
-// benchInit 初始化基准测试所需的映射配置。
-func benchInit(b *testing.B) {
-	b.Helper()
-
-	resetRegistry()
-
-	if err := Initialize(CreateMap[BenchDestination, BenchSource]()); err != nil {
-		b.Fatalf("初始化失败: %v", err)
-	}
-}
-
 func BenchmarkMap(b *testing.B) {
-	benchInit(b)
+	m := newTestMapper(b, mapper.CreateMap[BenchDestination, BenchSource]())
 
 	source := benchSource()
 
@@ -79,14 +72,14 @@ func BenchmarkMap(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		if _, err := Map[BenchDestination](source); err != nil {
+		if _, err := mapper.MapWith[BenchDestination](m, source); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
 func BenchmarkMapPointer(b *testing.B) {
-	benchInit(b)
+	m := newTestMapper(b, mapper.CreateMap[BenchDestination, BenchSource]())
 
 	source := benchSource()
 
@@ -94,14 +87,14 @@ func BenchmarkMapPointer(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		if _, err := Map[*BenchDestination](&source); err != nil {
+		if _, err := mapper.MapWith[*BenchDestination](m, &source); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
 func BenchmarkMapList1000(b *testing.B) {
-	benchInit(b)
+	m := newTestMapper(b, mapper.CreateMap[BenchDestination, BenchSource]())
 
 	sources := make([]BenchSource, 1000)
 	for i := range sources {
@@ -112,7 +105,7 @@ func BenchmarkMapList1000(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		if _, err := MapList[BenchDestination](sources); err != nil {
+		if _, err := mapper.MapListWith[BenchDestination](m, sources); err != nil {
 			b.Fatal(err)
 		}
 	}

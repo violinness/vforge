@@ -1,10 +1,12 @@
-package mapper
+package mapper_test
 
 import (
 	"errors"
 	"fmt"
 	"sync"
 	"testing"
+
+	"github.com/violinness/vforge/mapper"
 )
 
 // concDept 并发测试用的嵌套源结构体。
@@ -36,14 +38,14 @@ type concDestination struct {
 }
 
 // newConcMapper 构建并发测试用的映射器实例。
-func newConcMapper(t testing.TB) *Mapper {
+func newConcMapper(t testing.TB) *mapper.Mapper {
 	t.Helper()
 
-	m, err := New(
-		CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
-		CreateMap[concDestination, concSource]().
+	m, err := mapper.New(
+		mapper.CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
+		mapper.CreateMap[concDestination, concSource]().
 			MapFrom("UserName", "Name").
-			ForMember("Status", Convert(func(source concSource) (int32, error) {
+			ForMember("Status", mapper.Convert(func(source concSource) (int32, error) {
 				return source.Status, nil
 			})),
 	)
@@ -97,7 +99,7 @@ func TestMapConcurrent(t *testing.T) {
 			defer wg.Done()
 
 			for i := 0; i < iterations; i++ {
-				dto, err := MapWith[concDestination](m, concSourceAt(g, i))
+				dto, err := mapper.MapWith[concDestination](m, concSourceAt(g, i))
 				if err != nil {
 					errs <- err
 					return
@@ -142,7 +144,7 @@ func TestMapListAndMapToConcurrent(t *testing.T) {
 					concSourceAt(g, i+1),
 				}
 
-				dtos, err := MapListWith[concDestination](m, sources)
+				dtos, err := mapper.MapListWith[concDestination](m, sources)
 				if err != nil {
 					errs <- err
 					return
@@ -186,7 +188,7 @@ func TestNewConcurrent(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	instances := make([]*Mapper, count)
+	instances := make([]*mapper.Mapper, count)
 	errs := make([]error, count)
 
 	for i := 0; i < count; i++ {
@@ -195,9 +197,9 @@ func TestNewConcurrent(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 
-			instances[i], errs[i] = New(
-				CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
-				CreateMap[concDestination, concSource]().MapFrom("UserName", "Name"),
+			instances[i], errs[i] = mapper.New(
+				mapper.CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
+				mapper.CreateMap[concDestination, concSource]().MapFrom("UserName", "Name"),
 			)
 		}(i)
 	}
@@ -211,7 +213,7 @@ func TestNewConcurrent(t *testing.T) {
 	}
 
 	for i, m := range instances {
-		dto, err := MapWith[concDestination](m, concSource{ID: i, Name: "Tom"})
+		dto, err := mapper.MapWith[concDestination](m, concSource{ID: i, Name: "Tom"})
 		if err != nil {
 			t.Fatalf("第 %d 个实例映射失败: %v", i, err)
 		}
@@ -222,10 +224,34 @@ func TestNewConcurrent(t *testing.T) {
 	}
 }
 
+func TestNewConcurrentWithSharedConfig(t *testing.T) {
+	config := mapper.CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name")
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+
+	for range 8 {
+		wg.Go(func() {
+			<-start
+			m, err := mapper.New(config)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			got, err := mapper.MapWith[concDeptDTO](m, concDept{Name: "Engineering"})
+			if err != nil || got.DeptName != "Engineering" {
+				t.Errorf("MapWith() = %+v, %v", got, err)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+}
+
 // TestInitializeConcurrent 并发初始化时只有一个 goroutine 成功。
 func TestInitializeConcurrent(t *testing.T) {
-	resetRegistry()
-	defer resetRegistry()
+	if !inFreshProcess(t) {
+		return
+	}
 
 	const count = 32
 
@@ -239,9 +265,9 @@ func TestInitializeConcurrent(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 
-			errs[i] = Initialize(
-				CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
-				CreateMap[concDestination, concSource]().MapFrom("UserName", "Name"),
+			errs[i] = mapper.Initialize(
+				mapper.CreateMap[concDeptDTO, concDept]().MapFrom("DeptName", "Name"),
+				mapper.CreateMap[concDestination, concSource]().MapFrom("UserName", "Name"),
 			)
 		}(i)
 	}
@@ -256,7 +282,7 @@ func TestInitializeConcurrent(t *testing.T) {
 			continue
 		}
 
-		if !errors.Is(err, ErrAlreadyInitialized) {
+		if !errors.Is(err, mapper.ErrAlreadyInitialized) {
 			t.Fatalf("第 %d 次初始化应返回 ErrAlreadyInitialized，实际: %v", i, err)
 		}
 	}
@@ -265,7 +291,7 @@ func TestInitializeConcurrent(t *testing.T) {
 		t.Fatalf("应当恰好成功一次，实际成功 %d 次", succeeded)
 	}
 
-	dto, err := Map[concDestination](concSource{ID: 1, Name: "Tom"})
+	dto, err := mapper.Map[concDestination](concSource{ID: 1, Name: "Tom"})
 	if err != nil {
 		t.Fatalf("默认实例映射失败: %v", err)
 	}

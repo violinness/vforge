@@ -2,6 +2,7 @@ package mapper_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/violinness/vforge/mapper"
@@ -93,6 +94,26 @@ func TestExternalAggregation(t *testing.T) {
 
 	if employee.Dept.DeptName != "研发" {
 		t.Fatalf("嵌套映射结果错误: %+v", employee)
+	}
+}
+
+func TestReportUsesResolvedSourceField(t *testing.T) {
+	type source struct{ RawName string }
+	type destination struct{ Name string }
+
+	config := mapper.CreateMap[destination, source]().
+		WithNameConverter(func(string) string { return "Name" })
+	m, err := mapper.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := mapper.MapWith[destination](m, source{RawName: "Ada"})
+	if err != nil || got.Name != "Ada" {
+		t.Fatalf("MapWith() = %+v, %v", got, err)
+	}
+	if got := m.Mappings()[0].Fields[0].Source; got != "RawName" {
+		t.Errorf("reported source = %q, want RawName", got)
 	}
 }
 
@@ -286,4 +307,130 @@ func TestExternalDepthExceeded(t *testing.T) {
 	if _, err := mapper.MapWith[extNodeDTO](m, head); !errors.Is(err, mapper.ErrDepthExceeded) {
 		t.Fatalf("应返回 ErrDepthExceeded，实际: %v", err)
 	}
+}
+
+// User 示例用的实体。
+type User struct {
+	ID       int
+	Name     string
+	Age      int32
+	Password string
+}
+
+// UserDTO 示例用的传输对象。
+type UserDTO struct {
+	ID       int
+	UserName string
+	Age      int64
+	Password string
+}
+
+// newExampleMapper 构建示例用的映射器实例。
+func newExampleMapper() *mapper.Mapper {
+	m, err := mapper.New(
+		mapper.CreateMap[UserDTO, User]().
+			MapFrom("UserName", "Name").
+			Ignore("Password"),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	return m
+}
+
+// Example_newMapper 构建独立实例并执行映射。
+func Example_newMapper() {
+	m := newExampleMapper()
+
+	dto, err := mapper.MapWith[UserDTO](m, User{
+		ID:       1,
+		Name:     "Tom",
+		Age:      25,
+		Password: "secret",
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(dto.ID, dto.UserName, dto.Age, dto.Password == "")
+	// Output: 1 Tom 25 true
+}
+
+// Example_mapListWith 批量转换切片，nil 与空切片都返回空切片。
+func Example_mapListWith() {
+	m := newExampleMapper()
+
+	dtos, err := mapper.MapListWith[UserDTO](m, []User{
+		{ID: 1, Name: "Tom", Age: 25},
+		{ID: 2, Name: "Jerry", Age: 30},
+	})
+	if err != nil {
+		panic(err)
+	}
+
+	for _, dto := range dtos {
+		fmt.Println(dto.ID, dto.UserName)
+	}
+
+	empty, err := mapper.MapListWith[UserDTO](m, []User(nil))
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(empty == nil, len(empty))
+	// Output:
+	// 1 Tom
+	// 2 Jerry
+	// false 0
+}
+
+// Example_mapTo 把源对象写入调用方提供的目标对象。
+func Example_mapTo() {
+	m := newExampleMapper()
+
+	var dto UserDTO
+	if err := m.MapTo(&dto, User{ID: 1, Name: "Tom", Age: 25}); err != nil {
+		panic(err)
+	}
+
+	fmt.Println(dto.ID, dto.UserName, dto.Age)
+	// Output: 1 Tom 25
+}
+
+// Example_customConverter 使用 ForMember 自定义字段转换。
+func Example_customConverter() {
+	m, err := mapper.New(
+		mapper.CreateMap[UserDTO, User]().
+			MapFrom("UserName", "Name").
+			ForMember("Age", mapper.Convert(func(u User) (int64, error) {
+				return int64(u.Age) * 2, nil
+			})),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	dto, err := mapper.MapWith[UserDTO](m, User{ID: 1, Name: "Tom", Age: 25})
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println(dto.UserName, dto.Age)
+	// Output: Tom 50
+}
+
+// Example_report 输出诊断报告，排查字段为什么没有映射上。
+func Example_report() {
+	m := newExampleMapper()
+
+	fmt.Print(m.Report())
+	// Output:
+	// mapper report: 1 mapping(s)
+	//
+	// mapper_test.User -> mapper_test.UserDTO
+	//   mapped      ID                   <- ID
+	//   mapped      UserName             <- Name
+	//   mapped      Age                  <- Age  (转换 int32 -> int64)
+	//   ignored     Password              (已通过 Ignore 忽略)
 }

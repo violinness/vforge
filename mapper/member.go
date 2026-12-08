@@ -9,7 +9,7 @@ type fieldMapper struct {
 	// targetType 转换器的声明返回类型；nil 表示跳过初始化期类型校验。
 	targetType reflect.Type
 
-	mapValue func(source reflect.Value, destination reflect.Value) error
+	mapValue func(source, field reflect.Value) error
 }
 
 // ForMember 自定义目标字段映射，使用类型化转换器。
@@ -40,12 +40,11 @@ func (m *Mapping[D, S]) registerCustom(
 	targetType reflect.Type,
 	convert func(S) (any, error),
 ) *Mapping[D, S] {
+	sourceType := reflect.TypeFor[S]()
 	m.customFields[destinationField] = fieldMapper{
 		targetType: targetType,
-		mapValue: func(source reflect.Value, destination reflect.Value) error {
+		mapValue: func(source, field reflect.Value) error {
 			// 注册时与调用时的指针层级可能不同，先对齐到 S。
-			sourceType := reflect.TypeOf((*S)(nil)).Elem()
-
 			adapted, ok := adapt(source, sourceType)
 			if !ok {
 				return fmt.Errorf(
@@ -68,15 +67,6 @@ func (m *Mapping[D, S]) registerCustom(
 			value, err := convert(src)
 			if err != nil {
 				return err
-			}
-
-			field := destination.FieldByName(destinationField)
-			if !field.IsValid() || !field.CanSet() {
-				return fmt.Errorf(
-					"%w: %s",
-					ErrFieldNotFound,
-					destinationField,
-				)
 			}
 
 			if value == nil {

@@ -12,13 +12,6 @@ type Converter[S any] struct {
 
 // Convert 由转换函数构造类型化转换器。
 // S 为源类型，T 为返回值类型，均由函数签名推断。
-//
-// 例：
-//
-//	CreateMap[UserDTO, User]().
-//		ForMember("Status", mapper.Convert(func(u User) (int, error) {
-//			return int(u.Status), nil
-//		}))
 func Convert[S any, T any](fn func(S) (T, error)) Converter[S] {
 	return Converter[S]{
 		targetType: reflect.TypeOf((*T)(nil)).Elem(),

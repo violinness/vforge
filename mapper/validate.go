@@ -5,7 +5,7 @@ import (
 	"reflect"
 )
 
-// validateMapping 校验一条映射配置。
+// validateMapping 校验类型和调用方声明的字段规则。
 func validateMapping[D any, S any](m *Mapping[D, S]) error {
 	sourceType := m.sourceType
 	destinationType := m.destinationType
@@ -71,50 +71,6 @@ func validateMapping[D any, S any](m *Mapping[D, S]) error {
 		); err != nil {
 			return fmt.Errorf(
 				"mapper: ForMember field %s: %w",
-				fieldName,
-				err,
-			)
-		}
-	}
-
-	// 检查默认同名映射的字段类型。
-	for i := 0; i < destinationType.NumField(); i++ {
-		destinationField := destinationType.Field(i)
-
-		// 跳过非导出字段。
-		if destinationField.PkgPath != "" {
-			continue
-		}
-
-		fieldName := destinationField.Name
-
-		_, hasSourceMapping := m.sourceFields[fieldName]
-
-		if m.ignored[fieldName] ||
-			hasSourceMapping ||
-			m.customFields[fieldName].mapValue != nil {
-			continue
-		}
-
-		sourceField, ok := m.resolveSourceField(fieldName)
-		if !ok {
-			// 默认映射允许源结构体不存在对应字段。
-			continue
-		}
-
-		if sourceField.PkgPath != "" {
-			continue
-		}
-
-		if err := validateFieldType(
-			sourceField.Type,
-			destinationField.Type,
-		); err != nil && !isNestedCandidate(
-			sourceField.Type,
-			destinationField.Type,
-		) {
-			return fmt.Errorf(
-				"mapper: default mapping field %s: %w",
 				fieldName,
 				err,
 			)

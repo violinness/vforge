@@ -9,7 +9,7 @@ import (
 // Mapper 映射器实例，持有已提交的配置快照。
 // 实例之间互不影响，测试与多套配置场景可以各自构建。
 type Mapper struct {
-	snapshot atomic.Pointer[registrySnapshot]
+	snapshot *registrySnapshot
 }
 
 // defaultMapper 包级默认实例，由 Initialize 提交。
@@ -17,21 +17,18 @@ var defaultMapper atomic.Pointer[Mapper]
 
 // New 构建一个独立的映射器实例。
 // 所有配置校验通过后才会提交，任何一条失败都不会产生半成品实例。
-func New(mappings ...mappingConfig) (*Mapper, error) {
+func New(mappings ...Config) (*Mapper, error) {
 	prepared, err := prepareAll(mappings)
 	if err != nil {
 		return nil, err
 	}
 
-	m := &Mapper{}
-	m.snapshot.Store(&registrySnapshot{mappings: prepared})
-
-	return m, nil
+	return &Mapper{snapshot: &registrySnapshot{mappings: prepared}}, nil
 }
 
 // Initialize 初始化包级默认实例，只允许成功一次。
 // 初始化失败不会污染全局状态，可以修正配置后重试。
-func Initialize(mappings ...mappingConfig) error {
+func Initialize(mappings ...Config) error {
 	if defaultMapper.Load() != nil {
 		return ErrAlreadyInitialized
 	}
@@ -57,32 +54,21 @@ func Default() *Mapper {
 func (m *Mapper) lookup(
 	source reflect.Type,
 	destination reflect.Type,
-) (mappingExecutor, bool) {
-	if m == nil {
+) (*compiledMapping, bool) {
+	if !m.initialized() {
 		return nil, false
 	}
 
-	snapshot := m.snapshot.Load()
-	if snapshot == nil {
-		return nil, false
-	}
-
-	entry, ok := snapshot.mappings[mapKey{
+	entry, ok := m.snapshot.mappings[mapKey{
 		source:      baseType(source),
 		destination: baseType(destination),
 	}]
-	if !ok {
-		return nil, false
-	}
-
-	executor, ok := entry.(mappingExecutor)
-
-	return executor, ok
+	return entry, ok
 }
 
 // initialized 判断实例是否持有已提交的配置。
 func (m *Mapper) initialized() bool {
-	return m != nil && m.snapshot.Load() != nil
+	return m != nil && m.snapshot != nil
 }
 
 // MapTo 把源对象写入调用方提供的目标对象。

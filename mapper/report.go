@@ -59,16 +59,11 @@ type MappingInfo struct {
 	Fields []FieldInfo
 }
 
-// mappingReporter 由映射配置实现，用于生成诊断信息。
-type mappingReporter interface {
-	info() MappingInfo
-}
-
 // info 生成当前配置的诊断信息。
-func (m *Mapping[D, S]) info() MappingInfo {
+func (m *compiledMapping) info() MappingInfo {
 	result := MappingInfo{
-		Source:      m.sourceType.String(),
-		Destination: m.destinationType.String(),
+		Source:      m.key.source.String(),
+		Destination: m.key.destination.String(),
 	}
 
 	planned := make(map[string]fieldPlan, len(m.plan))
@@ -77,8 +72,9 @@ func (m *Mapping[D, S]) info() MappingInfo {
 		planned[item.name] = item
 	}
 
-	for i := 0; i < m.destinationType.NumField(); i++ {
-		field := m.destinationType.Field(i)
+	destinationType := m.key.destination
+	for i := 0; i < destinationType.NumField(); i++ {
+		field := destinationType.Field(i)
 		name := field.Name
 
 		if field.PkgPath != "" {
@@ -162,17 +158,11 @@ func (m *Mapper) Mappings() []MappingInfo {
 		return nil
 	}
 
-	snapshot := m.snapshot.Load()
+	mappings := m.snapshot.mappings
+	result := make([]MappingInfo, 0, len(mappings))
 
-	result := make([]MappingInfo, 0, len(snapshot.mappings))
-
-	for _, config := range snapshot.mappings {
-		reporter, ok := config.(mappingReporter)
-		if !ok {
-			continue
-		}
-
-		result = append(result, reporter.info())
+	for _, config := range mappings {
+		result = append(result, config.info())
 	}
 
 	sort.Slice(result, func(i, j int) bool {
