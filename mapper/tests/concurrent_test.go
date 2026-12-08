@@ -229,8 +229,10 @@ func TestNewConcurrentWithSharedConfig(t *testing.T) {
 	start := make(chan struct{})
 	var wg sync.WaitGroup
 
-	for range 8 {
-		wg.Go(func() {
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			<-start
 			m, err := mapper.New(config)
 			if err != nil {
@@ -241,7 +243,7 @@ func TestNewConcurrentWithSharedConfig(t *testing.T) {
 			if err != nil || got.DeptName != "Engineering" {
 				t.Errorf("MapWith() = %+v, %v", got, err)
 			}
-		})
+		}()
 	}
 	close(start)
 	wg.Wait()

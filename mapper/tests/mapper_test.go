@@ -1,6 +1,7 @@
 package mapper_test
 
 import (
+	"context"
 	"flag"
 	"os"
 	"os/exec"
@@ -49,7 +50,7 @@ func inFreshProcess(t *testing.T) bool {
 		args = append(args, "-test.gocoverdir="+f.Value.String())
 	}
 
-	cmd := exec.CommandContext(t.Context(), os.Args[0], args...)
+	cmd := exec.CommandContext(context.Background(), os.Args[0], args...)
 	cmd.Env = append(cmd.Environ(), testEnv+"="+t.Name())
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("独立进程中的测试失败: %v\n%s", err, output)
