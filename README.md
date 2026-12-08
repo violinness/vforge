@@ -17,7 +17,7 @@ Go 组件库，追求类型安全、初始化期校验、可测试性和可预�
 go get github.com/violinness/vforge@v0.1.0
 ```
 
-用法见 [mapper/README.md](mapper/README.md)，API 文档见 [pkg.go.dev](https://pkg.go.dev/github.com/violinness/vforge/mapper)。
+用法见 [mapper/README.md](mapper/docs/README.md)，API 文档见 [pkg.go.dev](https://pkg.go.dev/github.com/violinness/vforge/mapper)。
 
 ## 版本策略
 

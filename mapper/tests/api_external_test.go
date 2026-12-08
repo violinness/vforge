@@ -50,7 +50,7 @@ type extEmployeeDTO struct {
 }
 
 // userMappings 模拟 user 模块导出的配置列表。
-// 关键点：外部包可以声明 []mapper.Config。
+// 关键点：外部包可以声明 []src.Config。
 func userMappings() []mapper.Config {
 	return []mapper.Config{
 		mapper.CreateMap[extUserDTO, extUser]().MapFrom("UserName", "Name"),

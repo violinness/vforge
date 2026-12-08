@@ -72,12 +72,6 @@ func (m *Mapper) initialized() bool {
 }
 
 // MapTo 把源对象写入调用方提供的目标对象。
-// 非泛型入口，适合目标对象已存在或需要复用内存的场景。
-//
-//	var dto UserDTO
-//	err := m.MapTo(&dto, user)
-//
-// 源为 nil 时保持目标对象不变。
 func (m *Mapper) MapTo(destination any, source any) error {
 	if !m.initialized() {
 		return ErrNotInitialized

@@ -15,17 +15,6 @@ type Mapping[D any, S any] struct {
 }
 
 // Config 表示一条可以交给 New / Initialize 的映射配置。
-//
-// 它是内部配置接口的导出别名，作用是让其他包可以声明 []mapper.Config，
-// 从而把各自的映射配置按模块聚合到同一个实例：
-//
-//	func Mappings() []mapper.Config {
-//		return []mapper.Config{
-//			mapper.CreateMap[UserDTO, User]().MapFrom("UserName", "Name"),
-//		}
-//	}
-//
-//	m, err := mapper.New(append(user.Mappings(), order.Mappings()...)...)
 type Config = mappingConfig
 
 // CreateMap 创建一条映射配置。

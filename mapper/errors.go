@@ -3,10 +3,6 @@ package mapper
 import "errors"
 
 // 哨兵错误。调用方应使用 errors.Is 判断，而不是匹配错误字符串。
-//
-//	if errors.Is(err, mapper.ErrMappingNotFound) {
-//		// 忘记注册这一对类型的映射配置
-//	}
 var (
 	// ErrNotInitialized 实例尚未提交过任何配置。
 	ErrNotInitialized = errors.New("mapper: not initialized")
