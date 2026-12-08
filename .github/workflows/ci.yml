@@ -3,26 +3,22 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["mapper/v*"]
+    tags: ["v*"]
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  mapper:
-    name: mapper
+  test:
+    name: test
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mapper
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: mapper/go.mod
-          cache: false
+          go-version-file: go.mod
 
       - name: Format
         run: |
@@ -38,19 +34,3 @@ jobs:
 
       - name: Test
         run: go test ./... -race -cover
-
-  core:
-    name: core
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
-      - name: Build
-        run: go build ./...
-
-      - name: Vet
-        run: go vet ./...

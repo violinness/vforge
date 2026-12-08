@@ -2,27 +2,28 @@
 
 Go 组件库，追求类型安全、初始化期校验、可测试性和可预测的性能。
 
-## 模块
+## 包
 
-| 包 | 模块路径 | 版本 | 说明 |
-|---|---|---|---|
-| mapper | `github.com/violinness/vforge/mapper` | v0.1.0 | 结构体映射，AutoMapper 思路的 Go 实现 |
+| 包 | import 路径 | 说明 |
+|---|---|---|
+| mapper | `github.com/violinness/vforge/mapper` | 结构体映射，AutoMapper 思路的 Go 实现 |
+| core | `github.com/violinness/vforge/core` | 通用请求/响应与分页模型 |
 
-各子包是独立 module，按需引入，互不连带依赖。
+单个 module，零第三方依赖，`go get` 一次即可。
 
 ## 安装
 
 ```bash
-go get github.com/violinness/vforge/mapper@v0.1.0
+go get github.com/violinness/vforge@v0.1.0
 ```
 
 用法见 [mapper/README.md](mapper/README.md)，API 文档见 [pkg.go.dev](https://pkg.go.dev/github.com/violinness/vforge/mapper)。
 
-## 发布约定
+## 版本策略
 
-- 根模块 tag：`vX.Y.Z`
-- 子模块 tag：`<目录>/vX.Y.Z`，例如 `mapper/v0.1.0`
-- 子模块独立升版本，互不强制同步
+- 单一 module，tag 形如 `v0.1.0`
+- 1.0 之前不承诺向后兼容
+- 未来若某个包引入重量级第三方依赖，再按依赖边界拆出子 module，import 路径不变
 
 ## 贡献
 

@@ -37,11 +37,18 @@ type PageRequest struct {
 	PageTake int `json:"-"`
 }
 
+// ptr 返回指向 v 副本的指针。
+// 避免依赖 new(常量表达式) 语法（Go 1.26 起支持），
+// 使整个模块保持 Go 1.22 的最低版本要求。
+func ptr[T any](v T) *T {
+	return &v
+}
+
 // NewPageRequest 创建默认分页请求
 func NewPageRequest() PageRequest {
 	request := PageRequest{
-		Page:     new(DefaultPage),
-		PageSize: new(DefaultPageSize),
+		Page:     ptr(DefaultPage),
+		PageSize: ptr(DefaultPageSize),
 		SortType: DefaultSortType,
 	}
 
@@ -53,15 +60,15 @@ func NewPageRequest() PageRequest {
 // Normalize 规范化分页和排序参数
 func (p *PageRequest) Normalize() {
 	if p.Page == nil || *p.Page < 1 {
-		p.Page = new(DefaultPage)
+		p.Page = ptr(DefaultPage)
 	}
 
 	if p.PageSize == nil || *p.PageSize < 1 {
-		p.PageSize = new(DefaultPageSize)
+		p.PageSize = ptr(DefaultPageSize)
 	}
 
 	if *p.PageSize > MaxPageSize {
-		p.PageSize = new(MaxPageSize)
+		p.PageSize = ptr(MaxPageSize)
 	}
 
 	// 计算分页参数

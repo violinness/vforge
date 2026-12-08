@@ -21,4 +21,4 @@
 - Go 1.22+
 - 仅依赖标准库
 
-[0.1.0]: https://github.com/violinness/vforge/releases/tag/mapper%2Fv0.1.0
+[0.1.0]: https://github.com/violinness/vforge/releases/tag/v0.1.0

@@ -10,10 +10,10 @@ Go 的结构体映射组件。按 [AutoMapper](https://automapper.org) 的思路
 ## 安装
 
 ```bash
-go get github.com/violinness/vforge/mapper@v0.1.0
+go get github.com/violinness/vforge@v0.1.0
 ```
 
-要求 Go 1.22 及以上。
+import 路径为 `github.com/violinness/vforge/mapper`。要求 Go 1.22 及以上。
 
 ## 快速开始
 
