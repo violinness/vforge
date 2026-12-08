@@ -202,6 +202,10 @@ m, err := mapper.New(all...)
 
 Go 1.22+。仅依赖标准库。
 
+## 本仓库其他组件
+
+- [core](../core/README.md)：统一响应与分页模型，零第三方依赖 — [API 文档](https://pkg.go.dev/github.com/violinness/vforge/core)
+
 ## 许可证
 
 [Apache-2.0](LICENSE)

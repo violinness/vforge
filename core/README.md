@@ -50,6 +50,10 @@ type PageRequest struct {
 
 Go 1.22+，零第三方依赖。
 
+## 本仓库其他组件
+
+- [mapper](../mapper/README.md)：结构体映射，启动期校验、运行期零字段名查找 — [API 文档](https://pkg.go.dev/github.com/violinness/vforge/mapper)
+
 ## 许可证
 
 [Apache-2.0](LICENSE)
