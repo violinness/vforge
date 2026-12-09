@@ -40,12 +40,13 @@ func SetResult[T any](response Response[any], data T) Response[T] {
 	}
 }
 
-// Error 失败返回
-func Error[T any](message string, code int, data T, internalMsg string) Response[T] {
+// Fail 失败返回
+func Fail[T any](message string, code int, internalMsg string) Response[T] {
+	var zero T
 	return Response[T]{
 		Code:        code,
 		Message:     message,
-		Data:        data,
+		Data:        zero,
 		Success:     false,
 		InternalMsg: internalMsg,
 	}
